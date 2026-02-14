@@ -11,7 +11,7 @@ git remote add JumpCoach-ML https://github.com/1syedbil/JumpCoach-ML.git
 
 ----> only one time use <----------
 
-git fetch JumpCoach-ML
+git fetch JumpCoach-ML <br> </br>
 git merge JumpCoach-ML/main --allow-unrelated-histories
 
 ****************************************************************************************
