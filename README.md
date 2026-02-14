@@ -16,7 +16,7 @@ git merge JumpCoach-ML/main --allow-unrelated-histories
 
 ****************************************************************************************
 
-  < ----      for ML   ------ >
+  < ----      for Front-end   ------ >
   
 ----> only one time use <----------
 
