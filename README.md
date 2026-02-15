@@ -25,7 +25,7 @@ git remote add jumpcoach_app https://github.com/Flooo03/jumpcoach_app.git
 ----> only one time use <----------
 
 git fetch jumpcoach_app <br> </br>
-git merge jumpcoach_app/master
+git merge jumpcoach_app/master --allow-unrelated-histories
 
 
 ********************************************************************************************
