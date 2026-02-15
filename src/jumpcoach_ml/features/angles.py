@@ -182,5 +182,5 @@ if __name__ == "__main__":
         }
       }
     }
-  process_data(test_data)
+  test = process_data(test_data)
   a = input()
