@@ -4,17 +4,32 @@
 # https://aka.ms/yaml
 
 trigger:
-- main
+  branches:
+    include:
+    - main
+
+pr:
+  branches:
+    include:
+    - main
 
 pool:
-  vmImage: 'ubuntu-latest' 
+  vmImage: 'ubuntu-latest'
 
 steps:
 - task: UsePythonVersion@0
   inputs:
-    versionSpec: '3.14'
+    versionSpec: '3.14'  
+  displayName: 'Use Python 3.14'
 
 - script: |
-    pip install pytest
-    pytest tests/
-  displayName: 'Check for Bugs'
+    python -m pip install --upgrade pip
+    pip install -r requirements.txt
+  displayName: 'Install dependencies'
+
+- script: |
+    pip install pytest pytest-cov
+    pytest tests/ --cov=. --cov-report=xml --cov-report=html
+  displayName: 'Run tests'
+
+
