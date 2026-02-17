@@ -52,6 +52,7 @@ models/
 
 # Logs
 *.log
+<<<<<<< HEAD
 >>>>>>> JumpCoach-ML/main
 =======
 # Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
@@ -96,3 +97,8 @@ yarn-error.*
 /ios
 /android
 >>>>>>> jumpcoach_app/master
+=======
+
+*.mp4
+*.mov
+>>>>>>> JumpCoach-ML/main
