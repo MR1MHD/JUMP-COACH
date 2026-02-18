@@ -14,6 +14,7 @@ import { Settings } from './screens/Settings';
 import { Updates } from './screens/Updates';
 import { NotFound } from './screens/NotFound';
 import { LoginScreen } from './screens/Login';
+import { CreateAccount } from './screens/CreateAccount';
 
 //const HomeTabs = createBottomTabNavigator({
 //  screens: {
@@ -54,7 +55,7 @@ import { LoginScreen } from './screens/Login';
 const RootStack = createNativeStackNavigator({
   screens: {
     HomeTabs: {
-      screen: LoginScreen,
+      screen: CreateAccount,
       options: {
         title: 'Home',
         headerShown: false,

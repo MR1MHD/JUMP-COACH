@@ -15,11 +15,11 @@ export function LoginScreen() {
 
         <Text style={styles.signInText}>Sign In</Text>
         <Text style={styles.hiText}>Hi there! Nice to see you again</Text>
-        <Text style={styles.emPassText}>Email</Text>
+        
 
         <View style={styles.form}>
-            
-            <TextInput placeholder="Email" style={styles.emPassInput}></TextInput>
+            <Text style={styles.emPassText}>Email</Text>
+            <TextInput placeholder="example@email.com" style={styles.emPassInput}></TextInput>
             <Text style={styles.emPassText}>Password</Text>
             <TextInput placeholder="Password" style={styles.emPassInput}></TextInput>
             <TouchableOpacity style={styles.loginButton}>
@@ -108,11 +108,6 @@ const styles = StyleSheet.create({
   forgotText: {
     color: 'grey',
     fontSize: 16,
-  },
-  signUpContainer: {
-    flexDirection: 'row',
-    alignSelf: 'center',
-    marginTop: 24,
   },
   signUpText: {
     color: '#00a4d3',
