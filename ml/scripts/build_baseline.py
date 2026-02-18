@@ -15,6 +15,8 @@ import argparse
 import json
 import sys
 from pathlib import Path
+import logging
+import datetime
 
 # Add parent directory to path so Python can find src module
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -23,6 +25,19 @@ from src.jumpcoach_ml.pipeline.baseline import build_baseline
 
 
 def main():
+    # Set-up logger
+    log_filename = f"run_{datetime.datetime.now().strftime('%Y%m%d_%H_%M_%S')}.log"
+    logging.basicConfig(
+        level=logging.DEBUG,
+        format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+        handlers=[
+            logging.FileHandler(log_filename), 
+            logging.StreamHandler()         
+        ]
+    )
+    logger = logging.getLogger(__name__)
+    logger.info("App started.")
+
     # Parse command-line arguments with 2 required parameters:
     # 1. video_path: path to the input video file
     # 2. output: path to the output JSON file (optional, default: baseline_model.json)
@@ -31,12 +46,17 @@ def main():
     parser.add_argument("video_path", help="Path to the video file")
     parser.add_argument("--output", default="baseline_model.json", help="Output JSON file path")
     
-    args = parser.parse_args()
+    try:
+        args = parser.parse_args()
+    except:
+        logger.error("Argument parsing error")
+        return
     
     # Check if the video file exists
     video_file = Path(args.video_path)
     if not video_file.exists():
-        print(f"Error: Video file not found: {args.video_path}")
+        logger.error(f"Video file not found, paht:{args.video_path}")
+        logger.debug(f"Path:{args.video_path}")
         return
     
     print(f"Processing video: {args.video_path}")
@@ -60,7 +80,8 @@ def main():
         print(f"Success, Baseline model saved to: {args.output}")
         
     except Exception as e:
-        print(f"Error processing video: {e}")
+        logger.error(f"Error processing video")
+        logger.debug(f"{e}")
 
 
 if __name__ == "__main__":

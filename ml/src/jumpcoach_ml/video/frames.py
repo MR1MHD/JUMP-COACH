@@ -26,6 +26,9 @@ LIBRARIES USED:
     #    Output: ordered list of video frames.
 """
 import cv2, time, os
+import logging
+
+logger = logging.getLogger(__name__)
 
 def get_frames(video_path, config):
   #resize and fix fps
@@ -45,6 +48,7 @@ def get_frames(video_path, config):
 
       success, frame = cap.read()
       if not success:
+          logger.error("failed to read video")
           break
       
       timestamp_ms = int(cap.get(cv2.CAP_PROP_POS_MSEC))
@@ -53,6 +57,7 @@ def get_frames(video_path, config):
       if len(frame_dict) >= MAX_FRAMES:
           #video too long
           #do something here
+          logger.error("max video length reached.")
           break
   cap.release()
 

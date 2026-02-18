@@ -18,8 +18,10 @@ LIBRARIES USED:
 """
 import json
 import numpy as np
+import logging
 
-def process_data(baseline_json):
+logger = logging.getLogger(__name__)
+def compute_angle_features(pose_frames):
   """
   calculate the angles_deg section in baseline.json
   
@@ -40,7 +42,7 @@ def process_data(baseline_json):
     'right_foot_orientation': ('right_knee', 'right_ankle', 'right_foot_index')
   }
   
-  data = baseline_json.get('baseline',{}).get('keyframes',{})
+  data = pose_frames.get('baseline',{}).get('keyframes',{})
   for stage in stages:
     frame_data = data[stage]
     landmarks = frame_data.get('landmarks',{})
@@ -67,7 +69,7 @@ def process_data(baseline_json):
       angle = calculate_foot(knee,ankle,foot_index,is_left_foot)
       frame_data['angles_deg'][foot_name] = angle
       
-  return baseline_json
+  return pose_frames
 
 
 
@@ -78,6 +80,7 @@ def calculate_angle(landmark_a,landmark_b,landmark_c):
   """
   # valid landmarks
   if not all([landmark_a,landmark_b,landmark_c]):
+    logger.error("missing landmarks")
     return None
   
   try:
@@ -85,6 +88,7 @@ def calculate_angle(landmark_a,landmark_b,landmark_c):
     b = np.array([landmark_b['x'], landmark_b['y'], landmark_b['z']],dtype=float)
     c = np.array([landmark_c['x'], landmark_c['y'], landmark_c['z']],dtype=float)
   except(TypeError, ValueError):
+    logger.error("landmark parse error")
     return None
   
   # vector
@@ -117,6 +121,7 @@ def calculate_foot(knee, ankle, foot_index, is_left_foot):
   """
   # valid landmarks
   if not all([knee,ankle,foot_index]):
+    logger.error("missing landmarks")
     return None
   
   try:
@@ -124,6 +129,7 @@ def calculate_foot(knee, ankle, foot_index, is_left_foot):
     b = np.array([ankle['x'], ankle['z']],dtype=float)
     c = np.array([foot_index['x'], foot_index['z']],dtype=float)
   except(TypeError, ValueError):
+    logger.error("landmark parse error")
     return None
   
   # vector
@@ -182,5 +188,5 @@ if __name__ == "__main__":
         }
       }
     }
-  test = process_data(test_data)
+  test = compute_angle_features(test_data)
   a = input()
