@@ -13,47 +13,48 @@ import { Profile } from './screens/Profile';
 import { Settings } from './screens/Settings';
 import { Updates } from './screens/Updates';
 import { NotFound } from './screens/NotFound';
+import { LoginScreen } from './screens/Login';
 
-const HomeTabs = createBottomTabNavigator({
-  screens: {
-    Home: {
-      screen: Home,
-      options: {
-        title: 'Feed',
-        tabBarIcon: ({ color, size }) => (
-          <Image
-            source={newspaper}
-            tintColor={color}
-            style={{
-              width: size,
-              height: size,
-            }}
-          />
-        ),
-      },
-    },
-    Updates: {
-      screen: Updates,
-      options: {
-        tabBarIcon: ({ color, size }) => (
-          <Image
-            source={bell}
-            tintColor={color}
-            style={{
-              width: size,
-              height: size,
-            }}
-          />
-        ),
-      },
-    },
-  },
-});
+//const HomeTabs = createBottomTabNavigator({
+//  screens: {
+//    Home: {
+//      screen: LoginScreen,
+//      options: {
+//        title: 'Feed',
+//        tabBarIcon: ({ color, size }) => (
+//          <Image
+//            source={newspaper}
+//            tintColor={color}
+//            style={{
+//              width: size,
+//              height: size,
+//            }}
+//          />
+//        ),
+//      },
+//    },
+//    Updates: {
+//      screen: Updates,
+//      options: {
+//        tabBarIcon: ({ color, size }) => (
+//          <Image
+//            source={bell}
+//            tintColor={color}
+//            style={{
+//              width: size,
+//              height: size,
+//            }}
+//          />
+//        ),
+//      },
+//    },
+//  },
+//});
 
 const RootStack = createNativeStackNavigator({
   screens: {
     HomeTabs: {
-      screen: HomeTabs,
+      screen: LoginScreen,
       options: {
         title: 'Home',
         headerShown: false,
