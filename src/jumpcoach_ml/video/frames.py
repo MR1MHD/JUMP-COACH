@@ -26,12 +26,19 @@ LIBRARIES USED:
     #    Output: ordered list of video frames.
 """
 import cv2, time, os
+import logging
+logger = logging.getLogger(__name__)
 
 def get_frames(video_path, config):
   #resize and fix fps
   #video_path = "testVideos\IMG_1350.mov"
   target_fps = str(config.get("fps"))
-  os.system("ffmpeg -i "+video_path+" -r "+target_fps+" -vf scale=640:-2 output_30fps.mp4 -loglevel quiet -y")
+  logger.info("extracting frames from the video")
+  try:
+    os.system("ffmpeg -i "+video_path+" -r "+target_fps+" -vf scale=640:-2 output_30fps.mp4 -loglevel quiet -y")
+  except Exception as e:
+     logger.error(f"ffmpeg error{e}")
+
   video_path = "output_30fps.mp4"
 
   # max allow 10 min videos
@@ -53,12 +60,13 @@ def get_frames(video_path, config):
       if len(frame_dict) >= MAX_FRAMES:
           #video too long
           #do something here
+          logger.error("max video length reached.")
           break
   cap.release()
 
   #sorting dict
   sorted_keys = sorted(frame_dict.keys())
-  
+  logger.info("extracting completed")
   return frame_dict
 
 

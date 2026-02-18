@@ -26,7 +26,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Dict, List
 import time
+import logging
 
+logger = logging.getLogger(__name__)
 
 def build_baseline(video_path, config):
 
@@ -34,6 +36,7 @@ def build_baseline(video_path, config):
     video_file = Path(video_path)
 
     if not video_file.exists():
+        logger.error(f"Video file not found: {video_file}")
         raise FileNotFoundError(f"Video file not found: {video_file}")
 
     # Config values are currently not used by frames.py because it hardcodes
@@ -46,6 +49,7 @@ def build_baseline(video_path, config):
     try:
         from jumpcoach_ml.video.frames import get_frames
     except Exception as e:
+        logger.debug(f"failed to import get_frames(): {e}")
         raise ImportError(
             "Could not import get_frames from jumpcoach_ml.video.frames. "
             "Make sure frames.py defines get_frames(video_path)."
@@ -72,6 +76,7 @@ def build_baseline(video_path, config):
     try:
         from jumpcoach_ml.pose.mediapipe_pose import infer_pose_sequence
     except Exception as e:
+        logger.debug(f"failed to import infer_pose_sequence(): {e}")
         raise ImportError(
             "Could not import infer_pose_sequence from jumpcoach_ml.pose.mediapipe_pose. "
             "Make sure mediapipe_pose.py defines infer_pose_sequence(frames, confidence_threshold)."
@@ -88,6 +93,7 @@ def build_baseline(video_path, config):
     try:
         from jumpcoach_ml.preprocessing.pose_cleaning import clean_pose_sequence
     except Exception as e:
+        logger.debug(f"failed to import clean_pose_sequence(): {e}")
         raise ImportError(
             "Could not import clean_pose_sequence from jumpcoach_ml.preprocessing.pose_cleaning. "
             "Make sure pose_cleaning.py defines clean_pose_sequence(pose_frames)."
@@ -101,6 +107,7 @@ def build_baseline(video_path, config):
     try:
         from jumpcoach_ml.features.angles import compute_angle_features
     except Exception as e:
+        logger.debug(f"failed to import compute_angle_features(): {e}")
         raise ImportError(
             "Could not import compute_angle_features from jumpcoach_ml.features.angles. "
             "Make sure angles.py defines compute_angle_features(pose_frames)."
