@@ -19,9 +19,9 @@ import logging
 import datetime
 
 # Add parent directory to path so Python can find src module
-sys.path.insert(0, str(Path(__file__).parent.parent))
+sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from src.jumpcoach_ml.pipeline.baseline import build_baseline
+from jumpcoach_ml.pipeline.baseline import build_baseline
 
 
 def main():
@@ -59,7 +59,7 @@ def main():
         logger.debug(f"Path:{args.video_path}")
         return
     
-    print(f"Processing video: {args.video_path}")
+    logger.info(f"Processing video: {args.video_path}")
     
     # Create default configuration { you can expand / customize this as needed }
     config = {
@@ -77,10 +77,10 @@ def main():
         with open(output_file, "w") as f:
             json.dump(baseline_model, f, indent=2)
         
-        print(f"Success, Baseline model saved to: {args.output}")
+        logger.info(f"Success, Baseline model saved to: {args.output}")
         
     except Exception as e:
-        logger.error(f"Error processing video")
+        logger.error(f"Error on processing video")
         logger.debug(f"{e}")
 
 

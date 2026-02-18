@@ -34,7 +34,12 @@ def get_frames(video_path, config):
   #resize and fix fps
   #video_path = "testVideos\IMG_1350.mov"
   target_fps = str(config.get("fps"))
-  os.system("ffmpeg -i "+video_path+" -r "+target_fps+" -vf scale=640:-2 output_30fps.mp4 -loglevel quiet -y")
+  logger.info("extracting frames from the video")
+  try:
+    os.system("ffmpeg -i "+video_path+" -r "+target_fps+" -vf scale=640:-2 output_30fps.mp4 -loglevel quiet -y")
+  except Exception as e:
+     logger.error(f"ffmpeg error{e}")
+
   video_path = "output_30fps.mp4"
 
   # max allow 10 min videos
@@ -43,12 +48,14 @@ def get_frames(video_path, config):
   cap = cv2.VideoCapture(video_path)
   frame_dict = {}
 
+  if not cap.isOpened:
+     logger.error("open-cv open video failed")
+
   #read video and attach timestamps
   while cap.isOpened():
 
       success, frame = cap.read()
       if not success:
-          logger.error("failed to read video")
           break
       
       timestamp_ms = int(cap.get(cv2.CAP_PROP_POS_MSEC))
@@ -63,7 +70,7 @@ def get_frames(video_path, config):
 
   #sorting dict
   sorted_keys = sorted(frame_dict.keys())
-  
+  logger.info("extracting completed")
   return frame_dict
 
 
