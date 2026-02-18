@@ -27,6 +27,7 @@ def compute_angle_features(pose_frames):
   
   :param json: the json that has landmarks
   """
+  logger.info("computing angles")
   stages = ['set_point', 'release_point', 'follow_through']
   
   joint_map = {
@@ -69,6 +70,7 @@ def compute_angle_features(pose_frames):
       angle = calculate_foot(knee,ankle,foot_index,is_left_foot)
       frame_data['angles_deg'][foot_name] = angle
       
+  logger.info("compute angles completed")
   return pose_frames
 
 
