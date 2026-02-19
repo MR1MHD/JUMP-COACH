@@ -77,7 +77,7 @@ def main():
         logger.info(f"Success, Baseline model saved to: {args.output}")
         
     except Exception as e:
-        logger.error(f"Error on processing video")
+        logger.error("Error on processing video")
         logger.debug(f"{e}")
 
 
