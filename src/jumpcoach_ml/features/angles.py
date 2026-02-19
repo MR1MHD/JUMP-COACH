@@ -16,7 +16,7 @@ LIBRARIES USED:
 - numpy: used to perform vector mathematics required for joint angle computation and to
   assemble feature values into numerical representations suitable for analysis.
 """
-import json
+
 import numpy as np
 import logging
 

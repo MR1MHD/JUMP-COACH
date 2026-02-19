@@ -113,7 +113,8 @@ def build_baseline(video_path, config):
             "Make sure angles.py defines compute_angle_features(pose_frames)."
         ) from e
 
-    feature_series = compute_angle_features(pose_frames=cleaned_pose_frames)
+   
+    compute_angle_features(pose_frames=cleaned_pose_frames)
 
     # ------------------------------------------------------------------
     # Stage 5: Baseline Model Assembly (still TBD)

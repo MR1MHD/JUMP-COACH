@@ -25,7 +25,7 @@ LIBRARIES USED:
     #
     #    Output: ordered list of video frames.
 """
-import cv2, time, os
+
 import logging
 logger = logging.getLogger(__name__)
 
