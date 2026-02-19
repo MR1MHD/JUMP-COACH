@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Python
 __pycache__/
 *.py[cod]
@@ -31,6 +32,9 @@ models/
 *.mp4
 *.mov
 
+=======
+# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
+>>>>>>> e0af1985c50e4e5062949858df1ad0af757b4c6d
 
 # dependencies
 node_modules/
