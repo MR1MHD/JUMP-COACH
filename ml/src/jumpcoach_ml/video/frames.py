@@ -25,9 +25,15 @@ LIBRARIES USED:
     #
     #    Output: ordered list of video frames.
 """
+<<<<<<< HEAD:ml/src/jumpcoach_ml/video/frames.py
 import cv2, time, os
 import logging
 
+=======
+import cv2
+import os
+import logging
+>>>>>>> JumpCoach-ML/main:src/jumpcoach_ml/video/frames.py
 logger = logging.getLogger(__name__)
 
 def get_frames(video_path, config):
@@ -69,7 +75,11 @@ def get_frames(video_path, config):
   cap.release()
 
   #sorting dict
+<<<<<<< HEAD:ml/src/jumpcoach_ml/video/frames.py
   sorted_keys = sorted(frame_dict.keys())
+=======
+
+>>>>>>> JumpCoach-ML/main:src/jumpcoach_ml/video/frames.py
   logger.info("extracting completed")
   return frame_dict
 

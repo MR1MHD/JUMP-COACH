@@ -25,6 +25,10 @@ from jumpcoach_ml.pipeline.baseline import build_baseline
 
 
 def main():
+<<<<<<< HEAD:ml/scripts/build_baseline.py
+=======
+
+>>>>>>> JumpCoach-ML/main:scripts/build_baseline.py
     # Set-up logger
     log_filename = f"run_{datetime.datetime.now().strftime('%Y%m%d_%H_%M_%S')}.log"
     logging.basicConfig(
@@ -80,7 +84,11 @@ def main():
         logger.info(f"Success, Baseline model saved to: {args.output}")
         
     except Exception as e:
+<<<<<<< HEAD:ml/scripts/build_baseline.py
         logger.error(f"Error on processing video")
+=======
+        logger.error("Error on processing video")
+>>>>>>> JumpCoach-ML/main:scripts/build_baseline.py
         logger.debug(f"{e}")
 
 

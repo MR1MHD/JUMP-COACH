@@ -16,12 +16,21 @@ LIBRARIES USED:
 - numpy: used to perform vector mathematics required for joint angle computation and to
   assemble feature values into numerical representations suitable for analysis.
 """
+<<<<<<< HEAD:ml/src/jumpcoach_ml/features/angles.py
 import json
 import numpy as np
 import logging
 
 logger = logging.getLogger(__name__)
 def compute_angle_features(pose_frames):
+=======
+
+import numpy as np
+import logging
+
+logger = logging.getLogger(__name__)
+def compute_angle_features(baseline_json):
+>>>>>>> JumpCoach-ML/main:src/jumpcoach_ml/features/angles.py
   """
   calculate the angles_deg section in baseline.json
   
@@ -71,7 +80,11 @@ def compute_angle_features(pose_frames):
       frame_data['angles_deg'][foot_name] = angle
       
   logger.info("compute angles completed")
+<<<<<<< HEAD:ml/src/jumpcoach_ml/features/angles.py
   return pose_frames
+=======
+  return baseline_json
+>>>>>>> JumpCoach-ML/main:src/jumpcoach_ml/features/angles.py
 
 
 
