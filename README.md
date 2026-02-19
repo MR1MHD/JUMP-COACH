@@ -1,4 +1,4 @@
-<<<<<<< HEAD
+
 The place that will bring together all parts of the project(Jump Coach) in one place .
 
 
@@ -37,8 +37,6 @@ finishing touch-ups:
 1. git commit -m "the message"
 
 2. git push origin main
-
-
 
 
 =======
