@@ -25,7 +25,7 @@ LIBRARIES USED:
     #
     #    Output: ordered list of video frames.
 """
-
+import cv2, os
 import logging
 logger = logging.getLogger(__name__)
 
@@ -65,7 +65,7 @@ def get_frames(video_path, config):
   cap.release()
 
   #sorting dict
-  sorted_keys = sorted(frame_dict.keys())
+
   logger.info("extracting completed")
   return frame_dict
 
