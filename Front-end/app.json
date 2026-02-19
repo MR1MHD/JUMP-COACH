@@ -1,47 +1,36 @@
 {
   "expo": {
-    "name": "jumpcoach_app",
-    "slug": "jumpcoach_app",
+    "name": "JumpCoachApp",
+    "slug": "JumpCoachApp",
     "version": "1.0.0",
-    "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
-    "scheme": "jumpcoachapp",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
-    "splash": {
-      "image": "./assets/images/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
-    },
+    "scheme": "jumpcoachapp",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.jumpcoachapp"
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/images/adaptive-icon.png",
+        "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "package": "com.jumpcoachapp"
     },
     "web": {
-      "bundler": "metro",
-      "output": "static",
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-router",
-       [
-        "expo-camera",
+      "expo-asset",
+      [
+        "expo-splash-screen",
         {
-          "cameraPermission": "Allow JumpCoach to access your camera to record jumps",
-          "microphonePermission": "Allow JumpCoach to access your microphone",
-          "recordAudioAndroid": true
+          "backgroundColor": "#ffffff",
+          "image": "./assets/splash-icon.png"
         }
       ]
-    ],
-    "experiments": {
-      "typedRoutes": true
-    }
+    ]
   }
 }

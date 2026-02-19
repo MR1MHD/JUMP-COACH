@@ -21,7 +21,7 @@ git merge JumpCoach-ML/main --allow-unrelated-histories
   
 ----> only one time use <----------
 
-git remote add jumpcoach_app https://github.com/Flooo03/jumpcoach_app.git
+git remote add jumpcoach_app https://github.com/AmandeepNath/JumpCoachApp.git
 
 ----> only one time use <----------
 
@@ -107,4 +107,4 @@ The `ios` and `android` folder are gitignored in the project by default as they 
 ---
 
 Demo assets are from [lucide.dev](https://lucide.dev/)
->>>>>>> e0af1985c50e4e5062949858df1ad0af757b4c6d
+
