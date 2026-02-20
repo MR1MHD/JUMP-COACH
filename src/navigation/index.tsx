@@ -15,7 +15,6 @@ import { Updates } from './screens/Updates';
 import { NotFound } from './screens/NotFound';
 import { LoginScreen } from './screens/Login';
 import { CreateAccount } from './screens/CreateAccount';
-import { ResetPassword } from './screens/ResetPassword';
 
 //const HomeTabs = createBottomTabNavigator({
 //  screens: {
@@ -56,7 +55,7 @@ import { ResetPassword } from './screens/ResetPassword';
 const RootStack = createNativeStackNavigator({
   screens: {
     HomeTabs: {
-      screen: ResetPassword,
+      screen: CreateAccount,
       options: {
         title: 'Home',
         headerShown: false,
