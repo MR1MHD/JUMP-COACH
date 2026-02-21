@@ -2,6 +2,20 @@ import { Text } from "@react-navigation/elements";
 import { StyleSheet, View, TouchableOpacity, Image } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
+import * as ImagePicker from 'expo-image-picker';
+
+const pickVideo = async () => {
+  let result = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ImagePicker.MediaTypeOptions.Videos, // Restrict to videos
+    allowsEditing: true,
+    quality: 0.5,
+  });
+
+  if (!result.canceled) {
+    // Use the URI of the selected video
+    console.log(result.assets[0].uri);
+  }
+};
 
 export function Dashboard() {
   const navigate = useNavigation();
@@ -34,7 +48,7 @@ export function Dashboard() {
 
       <TouchableOpacity
         style={styles.primaryButton}
-        onPress={() => navigate.navigate("BestFormVideoUpload")}
+        onPress={() => pickVideo()}
       >
         <Text style={styles.primaryButtonText}>
           Upload Best Shooting Form Video
