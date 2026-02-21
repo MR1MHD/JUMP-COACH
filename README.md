@@ -1,4 +1,4 @@
-<<<<<<< HEAD
+
 The place that will bring together all parts of the project(Jump Coach) in one place .
 
 
