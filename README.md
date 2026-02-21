@@ -39,8 +39,6 @@ finishing touch-ups:
 2. git push origin main
 
 
-
-
 =======
 # Starter Template with React Navigation
 
