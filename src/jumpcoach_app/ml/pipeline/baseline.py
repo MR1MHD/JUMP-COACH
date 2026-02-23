@@ -47,7 +47,7 @@ def build_baseline(video_path, config):
     # Stage 1: Video → Frames (frames.py)
     # ------------------------------------------------------------------
     try:
-        from jumpcoach_ml.video.frames import get_frames
+        from jumpcoach_app.ml.video.frames import get_frames
     except Exception as e:
         logger.debug(f"failed to import get_frames(): {e}")
         raise ImportError(
@@ -74,7 +74,7 @@ def build_baseline(video_path, config):
     # ------------------------------------------------------------------
     # infer_pose_sequence should iterate frames in order. We now provide that order.
     try:
-        from jumpcoach_ml.pose.mediapipe_pose import infer_pose_sequence
+        from jumpcoach_app.ml.pose.mediapipe_pose import infer_pose_sequence
     except Exception as e:
         logger.debug(f"failed to import infer_pose_sequence(): {e}")
         raise ImportError(
@@ -91,7 +91,7 @@ def build_baseline(video_path, config):
     # Stage 3: Pose Normalization & Stabilization (pose_cleaning.py)
     # ------------------------------------------------------------------
     try:
-        from jumpcoach_ml.preprocessing.pose_cleaning import clean_pose_sequence
+        from jumpcoach_app.ml.preprocessing.pose_cleaning import clean_pose_sequence
     except Exception as e:
         logger.debug(f"failed to import clean_pose_sequence(): {e}")
         raise ImportError(
@@ -193,7 +193,7 @@ def build_baseline(video_path, config):
     }
 
     try:
-        from jumpcoach_ml.features.keyframe_detection import detect_keyframes
+        from jumpcoach_app.ml.features.keyframe_detection import detect_keyframes
     except Exception as e:
         logger.debug(f"failed to import detect_keyframes(): {e}")
         raise ImportError(
