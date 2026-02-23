@@ -26,49 +26,76 @@ LIBRARIES USED:
     #    Output: ordered list of video frames.
 """
 import cv2
-import os
+import subprocess
+import uuid
+from pathlib import Path
 import logging
 logger = logging.getLogger(__name__)
 
 def get_frames(video_path, config):
-  #resize and fix fps
-  #video_path = "testVideos\IMG_1350.mov"
-  target_fps = str(config.get("fps"))
-  logger.info("extracting frames from the video")
-  try:
-    os.system("ffmpeg -i "+video_path+" -r "+target_fps+" -vf scale=640:-2 output_30fps.mp4 -loglevel quiet -y")
-  except Exception as e:
-     logger.error(f"ffmpeg error{e}")
+    # resize and fix fps
+    target_fps = str(config.get("fps"))
+    logger.info("extracting frames from the video")
 
-  video_path = "output_30fps.mp4"
+    out_dir = Path("outputs")
+    out_dir.mkdir(parents=True, exist_ok=True)
 
-  # max allow 10 min videos
-  MAX_FRAMES = 1800
+    normalized_path = out_dir / f"output_{target_fps}fps_{uuid.uuid4().hex}.mp4"
 
-  cap = cv2.VideoCapture(video_path)
-  frame_dict = {}
+    try:
+        cmd = [
+            "ffmpeg",
+            "-i", str(video_path),
+            "-r", target_fps,
+            "-vf", "scale=640:-2",
+            str(normalized_path),
+            "-loglevel", "quiet",
+            "-y",
+        ]
 
-  #read video and attach timestamps
-  while cap.isOpened():
+        result = subprocess.run(cmd, capture_output=True, text=True)
 
-      success, frame = cap.read()
-      if not success:
-          break
-      
-      timestamp_ms = int(cap.get(cv2.CAP_PROP_POS_MSEC))
-      frame_dict[timestamp_ms] = frame.copy()
+        if result.returncode != 0:
+            # keep same logger message shape as your original code
+            logger.error(f"ffmpeg error{result.stderr}")
+            raise RuntimeError("ffmpeg failed")
 
-      if len(frame_dict) >= MAX_FRAMES:
-          #video too long
-          #do something here
-          logger.error("max video length reached.")
-          break
-  cap.release()
+    except Exception as e:
+        # keep same logger message shape as your original code
+        logger.error(f"ffmpeg error{e}")
+        raise
 
-  #sorting dict
+    video_path = str(normalized_path)
 
-  logger.info("extracting completed")
-  return frame_dict
+    # max allow 1 min videos
+    MAX_FRAMES = 1800
+
+    cap = cv2.VideoCapture(video_path)
+    frame_dict = {}
+
+    # read video and attach timestamps
+    while cap.isOpened():
+        success, frame = cap.read()
+        if not success:
+            break
+
+        timestamp_ms = int(cap.get(cv2.CAP_PROP_POS_MSEC))
+        frame_dict[timestamp_ms] = frame.copy()
+
+        if len(frame_dict) >= MAX_FRAMES:
+            logger.error("max video length reached.")
+            break
+
+    cap.release()
+
+    # optional cleanup (safe: downstream uses only frame_dict)
+    try:
+        Path(video_path).unlink(missing_ok=True)
+    except Exception:
+        pass
+
+    logger.info("extracting completed")
+    return frame_dict
 
 
 
