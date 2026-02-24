@@ -16,51 +16,41 @@ import { NotFound } from "./screens/NotFound";
 import { LoginScreen } from "./screens/Login";
 import { CreateAccount } from "./screens/CreateAccount";
 import { Dashboard } from "./screens/Dashboard";
+import { ResetPassword } from "./screens/ResetPassword";
 import { BestFormVideoUpload } from "./screens/BestFormVideoUpload";
-
-//const HomeTabs = createBottomTabNavigator({
-//  screens: {
-//    Home: {
-//      screen: LoginScreen,
-//      options: {
-//        title: 'Feed',
-//        tabBarIcon: ({ color, size }) => (
-//          <Image
-//            source={newspaper}
-//            tintColor={color}
-//            style={{
-//              width: size,
-//              height: size,
-//            }}
-//          />
-//        ),
-//      },
-//    },
-//    Updates: {
-//      screen: Updates,
-//      options: {
-//        tabBarIcon: ({ color, size }) => (
-//          <Image
-//            source={bell}
-//            tintColor={color}
-//            style={{
-//              width: size,
-//              height: size,
-//            }}
-//          />
-//        ),
-//      },
-//    },
-//  },
-//});
 
 const RootStack = createNativeStackNavigator({
   screens: {
     HomeTabs: {
-      screen: Dashboard,
+      screen: CreateAccount,
       options: {
         title: "Home",
         headerShown: false,
+        orientation: "portrait",
+      },
+    },
+    Dashboard: {
+      screen: Dashboard,
+      options: {
+        title: "Dashboard",
+        headerShown: false,
+        orientation: "portrait",
+      },
+    },
+    LoginScreen: {
+      screen: LoginScreen,
+      options: {
+        title: "Login",
+        headerShown: false,
+        orientation: "portrait",
+      },
+    },
+    ResetPassword: {
+      screen: ResetPassword,
+      options: {
+        title: "Reset Password",
+        headerShown: false,
+        orientation: "portrait",
       },
     },
     BestFormVideoUpload: {
@@ -68,6 +58,7 @@ const RootStack = createNativeStackNavigator({
       options: {
         title: "Best Form Video Upload",
         headerShown: false,
+        orientation: "portrait",
       },
     },
     Profile: {
@@ -86,6 +77,7 @@ const RootStack = createNativeStackNavigator({
       screen: Settings,
       options: ({ navigation }) => ({
         presentation: "modal",
+        orientation: "portrait",
         headerRight: () => (
           <HeaderButton onPress={navigation.goBack}>
             <Text>Close</Text>
@@ -97,9 +89,20 @@ const RootStack = createNativeStackNavigator({
       screen: NotFound,
       options: {
         title: "404",
+        headerShown: false,
+        orientation: "portrait",
       },
       linking: {
         path: "*",
+      },
+    },
+    CreateAccount: {
+      screen: CreateAccount,
+      options: {
+        title: "Create Account",
+        headerShown: false,
+        animation: "slide_from_bottom",
+        orientation: "portrait",
       },
     },
   },

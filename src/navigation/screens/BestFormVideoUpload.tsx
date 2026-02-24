@@ -21,9 +21,6 @@ export function BestFormVideoUpload() {
 
   const ref = useRef<CameraView>(null);
 
-  // Animation value for pulsing record button
-  const pulse = useRef(new Animated.Value(1)).current;
-
   // Timer logic
   useEffect(() => {
     let interval: NodeJS.Timeout | null = null;
@@ -42,7 +39,8 @@ export function BestFormVideoUpload() {
     };
   }, [recording]);
 
-  // Pulsing animation
+  // Record button Pulsing animation
+  const pulse = useRef(new Animated.Value(1)).current;
   useEffect(() => {
     if (recording) {
       Animated.loop(

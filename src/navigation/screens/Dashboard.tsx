@@ -2,17 +2,16 @@ import { Text } from "@react-navigation/elements";
 import { StyleSheet, View, TouchableOpacity, Image } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
-import * as ImagePicker from 'expo-image-picker';
+import * as ImagePicker from "expo-image-picker";
 
 const pickVideo = async () => {
   let result = await ImagePicker.launchImageLibraryAsync({
-    mediaTypes: ImagePicker.MediaTypeOptions.Videos, // Restrict to videos
+    mediaTypes: ImagePicker.MediaTypeOptions.Videos,
     allowsEditing: true,
     quality: 0.5,
   });
 
   if (!result.canceled) {
-    // Use the URI of the selected video
     console.log(result.assets[0].uri);
   }
 };
@@ -22,7 +21,7 @@ export function Dashboard() {
 
   return (
     <SafeAreaView style={styles.container}>
-      {/* Profile Container */}
+      {/* Profile */}
       <View style={styles.profileContainer}>
         <Image
           source={require("../../../img/Jump.png")}
@@ -43,44 +42,58 @@ export function Dashboard() {
         <Text style={styles.primaryButtonText}>Start New Live Session</Text>
       </TouchableOpacity>
 
-      {/*SPACER*/}
-      <View style={{ height: 20 }} />
+      <View style={styles.spacerMd} />
 
-      <TouchableOpacity
-        style={styles.primaryButton}
-        onPress={() => pickVideo()}
-      >
+      <TouchableOpacity style={styles.primaryButton} onPress={pickVideo}>
         <Text style={styles.primaryButtonText}>
           Upload Best Shooting Form Video
         </Text>
       </TouchableOpacity>
+
+      <View style={styles.spacerLg} />
+
+      <Text style={styles.title}>Recent Uploads</Text>
+
+      <View style={styles.recentUploadsBox}>
+        <Text style={styles.recentUploadsText}>No recent uploads</Text>
+      </View>
     </SafeAreaView>
   );
 }
+
+const COLORS = {
+  primary: "#00a4d3",
+  textDark: "#555",
+  bgLight: "#f2f9fc",
+  white: "#fff",
+};
+
+const SPACING = {
+  sm: 10,
+  md: 20,
+  lg: 40,
+};
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
     paddingHorizontal: 40,
     paddingTop: 60,
-    backgroundColor: "white",
+    backgroundColor: COLORS.white,
   },
 
-  /* Profile Container */
+  /* Profile */
   profileContainer: {
     flexDirection: "row",
     alignItems: "center",
     padding: 15,
-    backgroundColor: "#f2f9fc", // soft blue-tinted white
+    backgroundColor: COLORS.bgLight,
     borderRadius: 14,
     marginBottom: 30,
-
-    // subtle shadow
     shadowColor: "#000",
     shadowOpacity: 0.06,
     shadowRadius: 6,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 2,
+    elevation: 3,
   },
 
   avatar: {
@@ -89,12 +102,12 @@ const styles = StyleSheet.create({
     borderRadius: 30,
     marginRight: 15,
     borderWidth: 2,
-    borderColor: "#00a4d3",
+    borderColor: COLORS.primary,
   },
 
   welcomeText: {
     fontSize: 14,
-    color: "#555",
+    color: COLORS.textDark,
   },
 
   username: {
@@ -102,22 +115,45 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
 
+  /* Titles */
   title: {
     fontSize: 26,
     fontWeight: "700",
-    marginBottom: 40,
+    marginBottom: 20,
   },
 
+  /* Buttons */
   primaryButton: {
-    backgroundColor: "#00a4d3",
+    backgroundColor: COLORS.primary,
     paddingVertical: 16,
     borderRadius: 10,
     alignItems: "center",
   },
 
   primaryButtonText: {
-    color: "white",
+    color: COLORS.white,
     fontSize: 16,
     fontWeight: "600",
+  },
+
+  /* Spacing utilities */
+  spacerMd: {
+    height: SPACING.md,
+  },
+  spacerLg: {
+    height: SPACING.lg,
+  },
+
+  /* Recent uploads box */
+  recentUploadsBox: {
+    height: 150,
+    backgroundColor: COLORS.bgLight,
+    borderRadius: 14,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+
+  recentUploadsText: {
+    color: COLORS.textDark,
   },
 });
