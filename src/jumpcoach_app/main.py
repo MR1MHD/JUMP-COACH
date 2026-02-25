@@ -1,5 +1,5 @@
-from fastapi import FastAPI, UploadFile, File, BackgroundTasks
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI
+#from fastapi.responses import JSONResponse
 from jumpcoach_app.api import routers
 import uvicorn
 

@@ -1,7 +1,7 @@
-import os
+
 import shutil
 from pathlib import Path
-from fastapi import APIRouter, UploadFile, File, BackgroundTasks, HTTPException
+from fastapi import APIRouter, UploadFile, File, HTTPException
 from jumpcoach_app.ml.pipeline.baseline import build_baseline
 
 
