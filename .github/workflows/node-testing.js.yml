@@ -3,8 +3,7 @@ name: Unused Code Check
 on:
   push:
     branches:
-      - main
-      - Florent
+      - '**'
 
 jobs:
   check-unused:
