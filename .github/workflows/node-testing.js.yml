@@ -24,41 +24,43 @@ jobs:
         run: npm ci
 
       # ── Unused Variables & Imports (ESLint) ──────────────────────────────
-      - name: Install ESLint + no-unused-vars plugin
-        run: npm install --save-dev eslint eslint-plugin-unused-imports
+      - name: Install ESLint + unused-imports plugin
+        run: npm install --save-dev eslint eslint-plugin-unused-imports @typescript-eslint/parser
 
-      - name: Create temporary ESLint config for unused checks
+      - name: Create ESLint flat config for unused checks
         run: |
-          cat > .eslint-unused.json << 'EOF'
-          {
-            "parser": "@typescript-eslint/parser",
-            "plugins": ["unused-imports"],
-            "rules": {
-              "no-unused-vars": "warn",
-              "unused-imports/no-unused-imports": "warn",
-              "unused-imports/no-unused-vars": [
-                "warn",
-                {
-                  "vars": "all",
-                  "varsIgnorePattern": "^_",
-                  "args": "after-used",
-                  "argsIgnorePattern": "^_"
-                }
-              ]
+          cat > eslint.unused.config.mjs << 'EOF'
+          import unusedImports from "eslint-plugin-unused-imports";
+
+          export default [
+            {
+              files: ["**/*.{js,jsx,ts,tsx}"],
+              ignores: ["node_modules/**", "android/**", "ios/**"],
+              plugins: {
+                "unused-imports": unusedImports,
+              },
+              rules: {
+                "no-unused-vars": "warn",
+                "unused-imports/no-unused-imports": "warn",
+                "unused-imports/no-unused-vars": [
+                  "warn",
+                  {
+                    "vars": "all",
+                    "varsIgnorePattern": "^_",
+                    "args": "after-used",
+                    "argsIgnorePattern": "^_"
+                  }
+                ]
+              }
             }
-          }
+          ];
           EOF
 
       - name: Run ESLint for unused variables & imports
         run: |
           npx eslint . \
-            --config .eslint-unused.json \
-            --ext .js,.jsx,.ts,.tsx \
-            --ignore-pattern node_modules \
-            --ignore-pattern android \
-            --ignore-pattern ios \
-            --format stylish \
-            --output-file eslint-unused-report.txt || true
+            --config eslint.unused.config.mjs \
+            --format stylish 2>&1 | tee eslint-unused-report.txt || true
           echo "──────────────────────────────"
           echo "   ESLint Unused Code Report  "
           echo "──────────────────────────────"
@@ -79,16 +81,6 @@ jobs:
             const r = require('./depcheck-report.json');
             const unused = r.dependencies;
             const missing = Object.keys(r.missing);
-            console.log('Unused packages:', unused.length ? unused.join(', ') : 'None ✅');
-            console.log('Missing packages:', missing.length ? missing.join(', ') : 'None ✅');
+            console.log('Unused packages:', unused.length ? unused.join(', ') : 'None');
+            console.log('Missing packages:', missing.length ? missing.join(', ') : 'None');
           "
-
-      # ── Upload Reports as Artifacts ───────────────────────────────────────
-      - name: Upload reports
-        uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: unused-code-reports
-          path: |
-            eslint-unused-report.txt
-            depcheck-report.json
