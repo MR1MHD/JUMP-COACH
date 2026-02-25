@@ -1,37 +1,31 @@
-import { Assets as NavigationAssets } from '@react-navigation/elements';
-import { DarkTheme, DefaultTheme } from '@react-navigation/native';
-import { Asset } from 'expo-asset';
-import { createURL } from 'expo-linking';
-import * as SplashScreen from 'expo-splash-screen';
-import * as React from 'react';
-import { useColorScheme } from 'react-native';
-import { Navigation } from './navigation';
-
-Asset.loadAsync([
-  ...NavigationAssets,
-  require('./assets/newspaper.png'),
-  require('./assets/bell.png'),
-]);
-
-SplashScreen.preventAutoHideAsync();
-
-const prefix = createURL('/');
-
+import React, { useState, useEffect } from "react";
+import { onAuthStateChanged, User } from "firebase/auth";
+import { auth } from "../firebaseConfig";
+import { Navigation } from "./navigation";
+import * as SplashScreen from "expo-splash-screen";
+/**
+ * Persistence Logic
+ * * Logic generated with assistance from Gemini AI.
+ * Integrated and modified by: Florent
+ * Date: February 2026
+ */
 export function App() {
-  const colorScheme = useColorScheme();
+  const [initializing, setInitializing] = useState(true);
+  const [user, setUser] = useState<User | null>(null);
 
-  const theme = colorScheme === 'dark' ? DarkTheme : DefaultTheme
+  useEffect(() => {
+    // This listener provides the persistence logic
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      setUser(user);
+      if (initializing) setInitializing(false);
+    });
+
+    return unsubscribe;
+  }, []);
+
+  if (initializing) return null;
 
   return (
-    <Navigation
-      theme={theme}
-      linking={{
-        enabled: 'auto',
-        prefixes: [prefix],
-      }}
-      onReady={() => {
-        SplashScreen.hideAsync();
-      }}
-    />
+    <Navigation isLoggedIn={!!user} onReady={() => SplashScreen.hideAsync()} />
   );
 }

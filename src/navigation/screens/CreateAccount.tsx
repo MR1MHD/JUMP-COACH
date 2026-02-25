@@ -4,16 +4,17 @@ import {
   View,
   Image,
   TextInput,
+  Alert,
   TouchableOpacity,
   KeyboardAvoidingView,
-  Platform,
   ScrollView,
   ActivityIndicator,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { Text } from "@react-navigation/elements";
 import { Checkbox } from "expo-checkbox";
-import { LoginScreen } from "./Login";
+import { auth } from "../../../firebaseConfig";
+import { createUserWithEmailAndPassword } from "@firebase/auth";
 
 export function CreateAccount() {
   const [email, setEmail] = useState("");
@@ -23,22 +24,28 @@ export function CreateAccount() {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigation();
 
-  const handleSignUp = () => {
+    /**
+   * handleSignUp function
+   * Source: https://github.com/thebase666/Setup-Firebase-Auth-In-React-Native-Expo-2026-/blob/main/app/login.tsx
+   * Integrated and modified by: Florent
+   * Date: February 2026
+   */
+  const handleSignUp = async () => {
+    if (!email || !password)
+      return Alert.alert("Error", "Please fill in all the fields.");
+
     setLoading(true);
-    console.log("Creating account for:", email);
-
-    {
-      /* Room for Firebase sign-up logic */
+    try {
+      await createUserWithEmailAndPassword(auth, email, password);
+    } catch (error: any) {
+      Alert.alert("Login Failed", error.message);
+    } finally {
+      setLoading(true);
+      setTimeout(() => setLoading(false), 2000);
     }
-
-    setTimeout(() => setLoading(false), 2000);
   };
-
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-      style={styles.container}
-    >
+    <KeyboardAvoidingView style={styles.container}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
@@ -163,12 +170,16 @@ const styles = StyleSheet.create({
     marginBottom: 32,
   },
   logo: {
-    width: 80,
-    height: 80,
-    borderRadius: 20,
+    width: 60,
+    height: 60,
+    borderRadius: 50,
+    shadowOpacity: 0.3,
+    shadowRadius: 5,
+    shadowColor: "#00a4d3",
+    elevation: 5,
   },
   logoText: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: "700",
     color: "#555",
     marginTop: 8,

@@ -3,21 +3,75 @@ import { StyleSheet, View, TouchableOpacity, Image } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import * as ImagePicker from "expo-image-picker";
+import { signOut } from "firebase/auth";
+import { useState } from "react";
+import { auth, db, storage } from "../../../firebaseConfig";
+import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
+import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 
-const pickVideo = async () => {
-  let result = await ImagePicker.launchImageLibraryAsync({
-    mediaTypes: ImagePicker.MediaTypeOptions.Videos,
-    allowsEditing: true,
-    quality: 0.5,
-  });
-
-  if (!result.canceled) {
-    console.log(result.assets[0].uri);
-  }
-};
+let userEmail = "";
+export function getEmail(email: string) {
+  userEmail = email;
+}
 
 export function Dashboard() {
   const navigate = useNavigation();
+  const [loading, setLoading] = useState(false);
+
+  /**
+   * pickVideo function
+   * Source: https://docs.expo.dev/tutorial/image-picker/
+   * Integrated and modified by: Florent
+   * Date: February 2026
+   */
+  const pickVideo = async () => {
+    let result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Videos,
+      allowsEditing: true,
+      quality: 0.5,
+    });
+
+    if (!result.canceled) {
+      const uri = result.assets[0].uri;
+      await uploadVideo(uri);
+
+      console.log(result.assets[0].uri);
+    }
+  };
+
+  /**
+   * UploadVideo function
+   * Logic generated with assistance from Gemini AI.
+   * Integrated and modified by: Florent
+   * Date: February 2026
+   */
+  const uploadVideo = async (uri: string) => {
+    const user = auth.currentUser;
+    if (!user) return alert("You must be logged in!");
+
+    try {
+      const response = await fetch(uri);
+      const blob = await response.blob();
+
+      const filename = `videos/${user.uid}/${Date.now()}.mp4`;
+      const storageRef = ref(storage, filename);
+      const uploadTask = await uploadBytesResumable(storageRef, blob);
+
+      const downloadURL = await getDownloadURL(uploadTask.ref);
+
+      await addDoc(collection(db, "uploads"), {
+        userId: user.uid,
+        videoUrl: downloadURL,
+        createdAt: serverTimestamp(),
+        type: "form_check",
+      });
+
+      alert("Upload Successful!");
+    } catch (error) {
+      console.error(error);
+      alert("Upload failed");
+    }
+  };
 
   return (
     <SafeAreaView style={styles.container}>
@@ -29,7 +83,7 @@ export function Dashboard() {
         />
         <View>
           <Text style={styles.welcomeText}>Welcome back,</Text>
-          <Text style={styles.username}>User</Text>
+          <Text style={styles.username}>{userEmail}</Text>
         </View>
       </View>
 
@@ -57,6 +111,15 @@ export function Dashboard() {
       <View style={styles.recentUploadsBox}>
         <Text style={styles.recentUploadsText}>No recent uploads</Text>
       </View>
+
+      <View style={styles.spacerLg} />
+
+      <TouchableOpacity
+        style={styles.secondaryButton}
+        onPress={() => signOut(auth)}
+      >
+        <Text style={styles.primaryButtonText}>Logout</Text>
+      </TouchableOpacity>
     </SafeAreaView>
   );
 }
@@ -81,7 +144,6 @@ const styles = StyleSheet.create({
     paddingTop: 60,
     backgroundColor: COLORS.white,
   },
-
   /* Profile */
   profileContainer: {
     flexDirection: "row",
@@ -155,5 +217,11 @@ const styles = StyleSheet.create({
 
   recentUploadsText: {
     color: COLORS.textDark,
+  },
+  secondaryButton: {
+    backgroundColor: "red",
+    paddingVertical: 16,
+    borderRadius: 10,
+    alignItems: "center",
   },
 });
