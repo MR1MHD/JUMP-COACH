@@ -6,9 +6,12 @@ requires-python = ">=3.10"
 dependencies = [
   "numpy",
   "opencv-python",
-  "mediapipe",
+  "mediapipe==0.10.14",
   "pytest",
   "scipy",
+  "fastapi",
+  "uvicorn",
+  "flake8",
 ]
 
 [build-system]
