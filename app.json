@@ -4,8 +4,13 @@
     "slug": "JumpCoachApp",
     "version": "1.0.0",
     "orientation": "default",
-    "icon": "./assets/icon.png",
+    "icon": "./img/Jump.png",
     "userInterfaceStyle": "automatic",
+    "splash": {
+      "image": "./img/Jump.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    },
     "newArchEnabled": true,
     "scheme": "jumpcoachapp",
     "ios": {
