@@ -3,8 +3,10 @@ import shutil
 from pathlib import Path
 from fastapi import APIRouter, UploadFile, File, HTTPException
 from jumpcoach_app.ml.pipeline.baseline import build_baseline
+import json
+import logging
 
-
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 #all address should included "/api/v1" prefix
@@ -15,6 +17,20 @@ def healthcheck():
     Simple healthcheck endpoint.
     """
     return {"status": "True"}
+
+@router.get("/savingTest")
+def healthcheck():
+    """
+    Simple healthcheck endpoint.
+    """
+    try:
+        output_file = Path("D:/Codes/Github_Clones/JumpCoach-ML/outputs/txt.txt")
+        with open(output_file, "w") as f:
+            f.write("aaaa")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+    return {"status": "True"}  
 
 @router.post("/build_baseline")
 async def process_video(file: UploadFile = File(...)):
@@ -45,13 +61,16 @@ async def process_video(file: UploadFile = File(...)):
         
         baseline_model = build_baseline(str(temp_video_path), config)
         
+        logger.info(f"Success, Baseline model saved to: outputs")
+        
         #os.remove(temp_video_path)
         
         return {"message": "Video processed successfully", "baseline_model": baseline_model}
         
     except Exception as e:
-
+        
         #if 'temp_video_path' in locals() and os.path.exists(temp_video_path):
         #    os.remove(temp_video_path)
-            
+        logger.debug(f"{e}")
+        
         raise HTTPException(status_code=500, detail=str(e))
