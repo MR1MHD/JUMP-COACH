@@ -16,21 +16,7 @@ def healthcheck():
     """
     Simple healthcheck endpoint.
     """
-    return {"status": "True"}
-
-@router.get("/savingTest")
-def healthcheck():
-    """
-    Simple healthcheck endpoint.
-    """
-    try:
-        output_file = Path("D:/Codes/Github_Clones/JumpCoach-ML/outputs/txt.txt")
-        with open(output_file, "w") as f:
-            f.write("aaaa")
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
-
-    return {"status": "True"}  
+    return {"status": "True"} 
 
 @router.post("/build_baseline")
 async def process_video(file: UploadFile = File(...)):
