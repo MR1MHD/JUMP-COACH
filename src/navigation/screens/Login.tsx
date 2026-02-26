@@ -14,7 +14,6 @@ import { useNavigation } from "@react-navigation/native";
 import { Text } from "@react-navigation/elements";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { auth } from "../../../firebaseConfig";
-import { getEmail } from "./Dashboard";
 
 export function LoginScreen() {
   const [email, setEmail] = useState("");
@@ -36,7 +35,6 @@ export function LoginScreen() {
     try {
       await signInWithEmailAndPassword(auth, email, password);
       Alert.alert("Welcome", `Hi ${password}!`);
-      getEmail(email);
     } catch (error: any) {
       Alert.alert("Login Failed", error.message);
     }

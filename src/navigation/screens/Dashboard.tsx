@@ -9,11 +9,6 @@ import { auth, db, storage } from "../../../firebaseConfig";
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 
-let userEmail = "";
-export function getEmail(email: string) {
-  userEmail = email;
-}
-
 export function Dashboard() {
   const navigate = useNavigation();
   const [loading, setLoading] = useState(false);
@@ -45,12 +40,12 @@ export function Dashboard() {
    * Integrated and modified by: Florent
    * Date: February 2026
    */
-  const uploadVideo = async (uri: string) => {
+  const uploadVideo = async (uriVid: string) => {
     const user = auth.currentUser;
     if (!user) return alert("You must be logged in!");
 
     try {
-      const response = await fetch(uri);
+      const response = await fetch(uriVid);
       const blob = await response.blob();
 
       const filename = `videos/${user.uid}/${Date.now()}.mp4`;
@@ -66,6 +61,25 @@ export function Dashboard() {
         type: "form_check",
       });
 
+      const formdata = new FormData();
+      formdata.append("file", {
+        uri: uriVid,
+        name: filename, // or parse from uriVid
+        type: "video/MOV",
+      } as any);
+
+      const res = await fetch(
+        "http://10.144.107.133:7999/api/v1/build_baseline",
+        {
+          method: "POST",
+          body: formdata,
+          // DO NOT set Content-Type manually in React Native
+        },
+      );
+      const data = await res.json();
+      console.log("Backend response:", data);
+
+      
       alert("Upload Successful!");
     } catch (error) {
       console.error(error);
@@ -83,7 +97,7 @@ export function Dashboard() {
         />
         <View>
           <Text style={styles.welcomeText}>Welcome back,</Text>
-          <Text style={styles.username}>{userEmail}</Text>
+          <Text style={styles.username}>{auth.currentUser?.email}</Text>
         </View>
       </View>
 
