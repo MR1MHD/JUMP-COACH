@@ -2,8 +2,8 @@ numpy
 pytest
 flake8
 opencv-python
-mediapipe
 scipy
 fastapi
 uvicorn
 mediapipe==0.10.14
+python-multipart

@@ -12,6 +12,7 @@ dependencies = [
   "fastapi",
   "uvicorn",
   "flake8",
+  "python-multipart",
 ]
 
 [build-system]
