@@ -3,7 +3,6 @@ import shutil
 from pathlib import Path
 from fastapi import APIRouter, UploadFile, File, HTTPException
 from jumpcoach_app.ml.pipeline.baseline import build_baseline
-import json
 import logging
 
 logger = logging.getLogger(__name__)
@@ -47,7 +46,7 @@ async def process_video(file: UploadFile = File(...)):
         
         baseline_model = build_baseline(str(temp_video_path), config)
         
-        logger.info(f"Success, Baseline model saved to: outputs")
+        logger.info("Success, Baseline model saved to: outputs")
         
         #os.remove(temp_video_path)
         
