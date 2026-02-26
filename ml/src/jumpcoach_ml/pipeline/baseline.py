@@ -27,11 +27,26 @@ from pathlib import Path
 from typing import Any, Dict, List
 import time
 import logging
+import json
+import datetime
 
 logger = logging.getLogger(__name__)
 
 def build_baseline(video_path, config):
 
+    # Set-up logger
+    log_filename = f"run_{datetime.datetime.now().strftime('%Y%m%d_%H_%M_%S')}.log"
+    logging.basicConfig(
+        level=logging.DEBUG,
+        format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+        handlers=[
+            logging.FileHandler(log_filename), 
+            logging.StreamHandler()         
+        ]
+    )
+
+    video_name = video_path.split('\\')
+    video_name = video_name[len(video_name)-1]
     start_ts = time.time()
     video_file = Path(video_path)
 
@@ -47,7 +62,7 @@ def build_baseline(video_path, config):
     # Stage 1: Video → Frames (frames.py)
     # ------------------------------------------------------------------
     try:
-        from jumpcoach_ml.video.frames import get_frames
+        from jumpcoach_app.ml.video.frames import get_frames
     except Exception as e:
         logger.debug(f"failed to import get_frames(): {e}")
         raise ImportError(
@@ -74,7 +89,7 @@ def build_baseline(video_path, config):
     # ------------------------------------------------------------------
     # infer_pose_sequence should iterate frames in order. We now provide that order.
     try:
-        from jumpcoach_ml.pose.mediapipe_pose import infer_pose_sequence
+        from jumpcoach_app.ml.pose.mediapipe_pose import infer_pose_sequence
     except Exception as e:
         logger.debug(f"failed to import infer_pose_sequence(): {e}")
         raise ImportError(
@@ -91,7 +106,7 @@ def build_baseline(video_path, config):
     # Stage 3: Pose Normalization & Stabilization (pose_cleaning.py)
     # ------------------------------------------------------------------
     try:
-        from jumpcoach_ml.preprocessing.pose_cleaning import clean_pose_sequence
+        from jumpcoach_app.ml.preprocessing.pose_cleaning import clean_pose_sequence
     except Exception as e:
         logger.debug(f"failed to import clean_pose_sequence(): {e}")
         raise ImportError(
@@ -104,21 +119,76 @@ def build_baseline(video_path, config):
     # ------------------------------------------------------------------
     # Stage 4: Feature Extraction (angles.py)
     # ------------------------------------------------------------------
-    try:
-        from jumpcoach_ml.features.angles import compute_angle_features
-    except Exception as e:
-        logger.debug(f"failed to import compute_angle_features(): {e}")
-        raise ImportError(
-            "Could not import compute_angle_features from jumpcoach_ml.features.angles. "
-            "Make sure angles.py defines compute_angle_features(pose_frames)."
-        ) from e
 
-   
-    compute_angle_features(pose_frames=cleaned_pose_frames)
+    def _empty_landmark():
+        return {"x": None, "y": None, "z": None, "visibility": None}
 
-    # ------------------------------------------------------------------
-    # Stage 5: Baseline Model Assembly (still TBD)
-    # ------------------------------------------------------------------
+    def _empty_keyframe():
+        return {
+            "timestamp_ms": None,
+            "landmarks": {
+                "left_shoulder": _empty_landmark(),
+                "right_shoulder": _empty_landmark(),
+                "left_elbow": _empty_landmark(),
+                "right_elbow": _empty_landmark(),
+                "left_wrist": _empty_landmark(),
+                "right_wrist": _empty_landmark(),
+                "left_hip": _empty_landmark(),
+                "right_hip": _empty_landmark(),
+                "left_knee": _empty_landmark(),
+                "right_knee": _empty_landmark(),
+                "left_ankle": _empty_landmark(),
+                "right_ankle": _empty_landmark(),
+                "left_foot_index": _empty_landmark(),
+                "right_foot_index": _empty_landmark(),
+            },
+            "angles_deg": {
+                "left_knee_flexion": None,
+                "right_knee_flexion": None,
+                "left_elbow_flexion": None,
+                "right_elbow_flexion": None,
+                "left_foot_orientation": None,
+                "right_foot_orientation": None,
+            },
+        }
+
+    def _copy_selected_landmarks(src_landmarks: dict) -> dict:
+        """
+        Copy only the landmarks required by the baseline schema.
+        src_landmarks is expected to be a dict keyed by landmark name.
+        """
+        out = {
+            "left_shoulder": _empty_landmark(),
+            "right_shoulder": _empty_landmark(),
+            "left_elbow": _empty_landmark(),
+            "right_elbow": _empty_landmark(),
+            "left_wrist": _empty_landmark(),
+            "right_wrist": _empty_landmark(),
+            "left_hip": _empty_landmark(),
+            "right_hip": _empty_landmark(),
+            "left_knee": _empty_landmark(),
+            "right_knee": _empty_landmark(),
+            "left_ankle": _empty_landmark(),
+            "right_ankle": _empty_landmark(),
+            "left_foot_index": _empty_landmark(),
+            "right_foot_index": _empty_landmark(),
+        }
+
+        if not isinstance(src_landmarks, dict):
+            return out
+
+        for k in out.keys():
+            lm = src_landmarks.get(k)
+            if isinstance(lm, dict):
+                out[k] = {
+                    "x": lm.get("x", None),
+                    "y": lm.get("y", None),
+                    "z": lm.get("z", None),
+                    "visibility": lm.get("visibility", None),
+                }
+        return out
+
+    # Build the FINAL artifact schema (even if values are still None for now)
     artifact: Dict[str, Any] = {
         "metadata": {
             "pipeline_version": "v1",
@@ -127,12 +197,55 @@ def build_baseline(video_path, config):
             "runtime_sec": round(time.time() - start_ts, 4),
         },
         "baseline": {
-            "status": "TBD",
-            "notes": "Baseline model artifact schema not finalized yet.",
-            "feature_series": None,
-            "timestamps_sec": None,
+            "schema_version": "baseline_keyframes_v1",
+            "coord_system": "image_normalized",
+            "keyframes": {
+                "set_point": _empty_keyframe(),
+                "release_point": _empty_keyframe(),
+                "follow_through": _empty_keyframe(),
+            },
         },
     }
+
+    try:
+        from jumpcoach_app.ml.features.keyframe_detection import detect_keyframes
+    except Exception as e:
+        logger.debug(f"failed to import detect_keyframes(): {e}")
+        raise ImportError(
+            "Could not import detect_keyframes from jumpcoach_ml.features.keyframe_detection. "
+            "Make sure keyframe_detection.py defines detect_keyframes(cleaned_pose_frames)."
+        ) from e
+
+    try:
+        if isinstance(cleaned_pose_frames, list) and len(cleaned_pose_frames) > 0:
+            # detect_keyframes returns indices into cleaned_pose_frames
+            idx_map = detect_keyframes(cleaned_pose_frames)
+
+            for kf_name, idx in idx_map.items():
+                pf = cleaned_pose_frames[idx]
+                if not isinstance(pf, dict):
+                    continue
+
+                ts = pf.get("timestamp_ms", None)
+                lms = pf.get("landmarks", None)
+
+                artifact["baseline"]["keyframes"][kf_name]["timestamp_ms"] = ts
+                artifact["baseline"]["keyframes"][kf_name]["landmarks"] = _copy_selected_landmarks(lms)
+    except Exception:
+        # Keep artifact in valid "all None" state if keyframe detection fails
+        pass
+
+    # Now compute angles using the artifact (angles.py expects baseline_json)
+    try:
+        from jumpcoach_app.ml.features.angles import compute_angle_features
+    except Exception as e:
+        logger.debug(f"failed to import compute_angle_features(): {e}")
+        raise ImportError(
+            "Could not import compute_angle_features from jumpcoach_ml.features.angles. "
+            "Make sure angles.py defines compute_angle_features(baseline_json)."
+        ) from e
+
+    artifact = compute_angle_features(artifact)
 
     # JSON sanitization (inline)
     try:
@@ -156,5 +269,9 @@ def build_baseline(video_path, config):
         artifact = sanitize(artifact)
     except ImportError:
         pass
+    
+    output_file = Path(f"./outputs/{video_name}.json")
+    with open(output_file, "w") as f:
+        json.dump(artifact, f, indent=2)
 
     return artifact

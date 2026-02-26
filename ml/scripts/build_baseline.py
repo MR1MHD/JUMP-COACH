@@ -21,7 +21,11 @@ import datetime
 # Add parent directory to path so Python can find src module
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
+<<<<<<< HEAD:ml/scripts/build_baseline.py
 from jumpcoach_ml.pipeline.baseline import build_baseline
+=======
+from jumpcoach_app.ml.pipeline.baseline import build_baseline
+>>>>>>> JumpCoach-ML/HEAD:scripts/build_baseline.py
 
 
 def main():
