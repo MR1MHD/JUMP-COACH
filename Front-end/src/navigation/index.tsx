@@ -1,104 +1,101 @@
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { HeaderButton, Text } from '@react-navigation/elements';
+import React from "react";
+import { HeaderButton, Text } from "@react-navigation/elements";
 import {
   createStaticNavigation,
   StaticParamList,
-} from '@react-navigation/native';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { Image } from 'react-native';
-import bell from '../assets/bell.png';
-import newspaper from '../assets/newspaper.png';
-import { Home } from './screens/Home';
-import { Profile } from './screens/Profile';
-import { Settings } from './screens/Settings';
-import { Updates } from './screens/Updates';
-import { NotFound } from './screens/NotFound';
-import { LoginScreen } from './screens/Login';
-import { CreateAccount } from './screens/CreateAccount';
+} from "@react-navigation/native";
+import { createNativeStackNavigator } from "@react-navigation/native-stack";
 
-//const HomeTabs = createBottomTabNavigator({
-//  screens: {
-//    Home: {
-//      screen: LoginScreen,
-//      options: {
-//        title: 'Feed',
-//        tabBarIcon: ({ color, size }) => (
-//          <Image
-//            source={newspaper}
-//            tintColor={color}
-//            style={{
-//              width: size,
-//              height: size,
-//            }}
-//          />
-//        ),
-//      },
-//    },
-//    Updates: {
-//      screen: Updates,
-//      options: {
-//        tabBarIcon: ({ color, size }) => (
-//          <Image
-//            source={bell}
-//            tintColor={color}
-//            style={{
-//              width: size,
-//              height: size,
-//            }}
-//          />
-//        ),
-//      },
-//    },
-//  },
-//});
+import { LoginScreen } from "./screens/Login";
+import { CreateAccount } from "./screens/CreateAccount";
+import { Dashboard } from "./screens/Dashboard";
+import { ResetPassword } from "./screens/ResetPassword";
+import { BestFormVideoUpload } from "./screens/BestFormVideoUpload";
+import { Profile } from "./screens/Profile";
+import { Settings } from "./screens/Settings";
+import { NotFound } from "./screens/NotFound";
 
-const RootStack = createNativeStackNavigator({
-  screens: {
-    HomeTabs: {
-      screen: CreateAccount,
-      options: {
-        title: 'Home',
-        headerShown: false,
-      },
-    },
-    Profile: {
-      screen: Profile,
-      linking: {
-        path: ':user(@[a-zA-Z0-9-_]+)',
-        parse: {
-          user: (value) => value.replace(/^@/, ''),
-        },
-        stringify: {
-          user: (value) => `@${value}`,
-        },
-      },
-    },
-    Settings: {
-      screen: Settings,
-      options: ({ navigation }) => ({
-        presentation: 'modal',
-        headerRight: () => (
-          <HeaderButton onPress={navigation.goBack}>
-            <Text>Close</Text>
-          </HeaderButton>
-        ),
-      }),
-    },
-    NotFound: {
-      screen: NotFound,
-      options: {
-        title: '404',
-      },
-      linking: {
-        path: '*',
-      },
+const authScreens = {
+  LoginScreen: {
+    screen: LoginScreen,
+    options: {
+      title: "Login",
+      headerShown: false,
     },
   },
-});
+  CreateAccount: {
+    screen: CreateAccount,
+    options: {
+      title: "Create Account",
+      headerShown: false,
+      animation: "slide_from_bottom" as const,
+    },
+  },
+  ResetPassword: {
+    screen: ResetPassword,
+    options: {
+      title: "Reset Password",
+      headerShown: false,
+    },
+  },
+};
 
-export const Navigation = createStaticNavigation(RootStack);
+const appScreens = {
+  Dashboard: {
+    screen: Dashboard,
+    options: {
+      title: "Dashboard",
+      headerShown: false,
+    },
+  },
+  BestFormVideoUpload: {
+    screen: BestFormVideoUpload,
+    options: {
+      title: "Analysis",
+      headerShown: false,
+    },
+  },
+  Profile: {
+    screen: Profile,
+    options: { title: "My Profile" }
+  },
+  Settings: {
+    screen: Settings,
+    options: ({ navigation }: any) => ({
+      presentation: "modal" as const,
+      headerRight: () => (
+        <HeaderButton onPress={navigation.goBack}>
+          <Text>Close</Text>
+        </HeaderButton>
+      ),
+    }),
+  },
+};
 
-type RootStackParamList = StaticParamList<typeof RootStack>;
+export function Navigation({ isLoggedIn, onReady, linking }: { 
+  isLoggedIn: boolean; 
+  onReady?: () => void; 
+  linking?: any 
+}) {
+  
+  const RootStack = createNativeStackNavigator({
+    screens: {
+      ...(isLoggedIn ? appScreens : authScreens),
+      // NotFound is always available just in case
+      NotFound: {
+        screen: NotFound,
+        options: { title: "404", headerShown: false },
+        linking: { path: "*" },
+      },
+    },
+  });
+
+  const StaticNavigation = createStaticNavigation(RootStack);
+
+  return <StaticNavigation onReady={onReady} linking={linking} />;
+}
+
+type RootStackParamList = StaticParamList<any>;
 
 declare global {
   namespace ReactNavigation {

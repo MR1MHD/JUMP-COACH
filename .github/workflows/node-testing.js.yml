@@ -1,0 +1,86 @@
+name: Unused Code Check
+
+on:
+  push:
+    branches:
+      - '**'
+
+jobs:
+  check-unused:
+    name: Find Unused Libraries & Variables
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      # ── Unused Variables & Imports (ESLint) ──────────────────────────────
+      - name: Install ESLint + unused-imports plugin
+        run: npm install --save-dev eslint eslint-plugin-unused-imports @typescript-eslint/parser
+
+      - name: Create ESLint flat config for unused checks
+        run: |
+          cat > eslint.unused.config.mjs << 'EOF'
+          import unusedImports from "eslint-plugin-unused-imports";
+
+          export default [
+            {
+              files: ["**/*.{js,jsx,ts,tsx}"],
+              ignores: ["node_modules/**", "android/**", "ios/**"],
+              plugins: {
+                "unused-imports": unusedImports,
+              },
+              rules: {
+                "no-unused-vars": "warn",
+                "unused-imports/no-unused-imports": "warn",
+                "unused-imports/no-unused-vars": [
+                  "warn",
+                  {
+                    "vars": "all",
+                    "varsIgnorePattern": "^_",
+                    "args": "after-used",
+                    "argsIgnorePattern": "^_"
+                  }
+                ]
+              }
+            }
+          ];
+          EOF
+
+      - name: Run ESLint for unused variables & imports
+        run: |
+          npx eslint . \
+            --config eslint.unused.config.mjs \
+            --format stylish 2>&1 | tee eslint-unused-report.txt || true
+          echo "──────────────────────────────"
+          echo "   ESLint Unused Code Report  "
+          echo "──────────────────────────────"
+          cat eslint-unused-report.txt
+
+      # ── Unused npm Libraries (depcheck) ──────────────────────────────────
+      - name: Install depcheck
+        run: npm install -g depcheck
+
+      - name: Run depcheck for unused npm packages
+        run: |
+          echo "──────────────────────────────"
+          echo "   Depcheck Unused Packages   "
+          echo "──────────────────────────────"
+          depcheck --ignores="@types/*,babel-*,metro-*,react-native-*,jest-*" \
+            --json > depcheck-report.json || true
+          node -e "
+            const r = require('./depcheck-report.json');
+            const unused = r.dependencies;
+            const missing = Object.keys(r.missing);
+            console.log('Unused packages:', unused.length ? unused.join(', ') : 'None');
+            console.log('Missing packages:', missing.length ? missing.join(', ') : 'None');
+          "
