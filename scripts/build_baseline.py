@@ -16,6 +16,7 @@ import json
 import sys
 from pathlib import Path
 import logging
+from jumpcoach_app.ml.pipeline.baseline import build_baseline
 
 
 # Add parent directory to path so Python can find src module
@@ -23,7 +24,7 @@ PROJECT_ROOT = Path(__file__).parent.parent
 SRC_PATH = PROJECT_ROOT / "src"
 sys.path.insert(0, str(SRC_PATH))
 
-from jumpcoach_app.ml.pipeline.baseline import build_baseline
+
 
 
 def main():
