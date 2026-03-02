@@ -10,6 +10,7 @@ build/
 # Virtual environments
 .venv/
 venv/
+venv39/
 
 # Test / tooling caches
 .pytest_cache/
