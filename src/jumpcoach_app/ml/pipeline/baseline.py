@@ -27,11 +27,26 @@ from pathlib import Path
 from typing import Any, Dict, List
 import time
 import logging
+import json
+import datetime
 
 logger = logging.getLogger(__name__)
 
 def build_baseline(video_path, config):
 
+    # Set-up logger
+    log_filename = f"run_{datetime.datetime.now().strftime('%Y%m%d_%H_%M_%S')}.log"
+    logging.basicConfig(
+        level=logging.DEBUG,
+        format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+        handlers=[
+            logging.FileHandler(log_filename), 
+            logging.StreamHandler()         
+        ]
+    )
+
+    video_name = video_path.split('\\')
+    video_name = video_name[len(video_name)-1]
     start_ts = time.time()
     video_file = Path(video_path)
 
@@ -254,5 +269,9 @@ def build_baseline(video_path, config):
         artifact = sanitize(artifact)
     except ImportError:
         pass
+    
+    output_file = Path(f"./outputs/{video_name}.json")
+    with open(output_file, "w") as f:
+        json.dump(artifact, f, indent=2)
 
     return artifact
