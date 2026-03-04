@@ -13,6 +13,7 @@ dependencies = [
   "uvicorn",
   "flake8",
   "python-multipart",
+  "aiortc",
 ]
 
 [build-system]
