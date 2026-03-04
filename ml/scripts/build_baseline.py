@@ -16,9 +16,11 @@ import json
 import sys
 from pathlib import Path
 import logging
-import datetime
+from jumpcoach_app.ml.pipeline.baseline import build_baseline
+
 
 # Add parent directory to path so Python can find src module
+<<<<<<< HEAD:ml/scripts/build_baseline.py
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
 <<<<<<< HEAD:ml/scripts/build_baseline.py
@@ -26,6 +28,13 @@ from jumpcoach_ml.pipeline.baseline import build_baseline
 =======
 from jumpcoach_app.ml.pipeline.baseline import build_baseline
 >>>>>>> JumpCoach-ML/HEAD:scripts/build_baseline.py
+=======
+PROJECT_ROOT = Path(__file__).parent.parent
+SRC_PATH = PROJECT_ROOT / "src"
+sys.path.insert(0, str(SRC_PATH))
+
+
+>>>>>>> JumpCoach-ML/main:scripts/build_baseline.py
 
 
 def main():
@@ -34,12 +43,13 @@ def main():
 
 >>>>>>> JumpCoach-ML/main:scripts/build_baseline.py
     # Set-up logger
-    log_filename = f"run_{datetime.datetime.now().strftime('%Y%m%d_%H_%M_%S')}.log"
+    # Write all runs to a single log file next to this script
+    log_filename = str(Path(__file__).with_name("run.log"))
     logging.basicConfig(
         level=logging.DEBUG,
         format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
         handlers=[
-            logging.FileHandler(log_filename), 
+            logging.FileHandler(log_filename, encoding="utf-8"),
             logging.StreamHandler()         
         ]
     )
