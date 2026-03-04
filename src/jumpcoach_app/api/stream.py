@@ -48,7 +48,7 @@ async def offer(params: Offer):
             async def process_track():
                 try:
                     while True:
-                        frame = await track.recv()
+                       # frame = await track.recv()
                         # Currently we just log to indicate receiving frames.
                         # Do heavy ML processing on `frame` here
                         # frame.to_ndarray(format="bgr24") -> returns the target numpy array
