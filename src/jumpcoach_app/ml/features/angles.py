@@ -21,15 +21,17 @@ import numpy as np
 import logging
 
 logger = logging.getLogger(__name__)
-def compute_angle_features(baseline_json):
+
+
+def compute_angles_for_keyframes(keyframes):
   """
-  calculate the angles_deg section in baseline.json
-  
-  :param json: the json that has landmarks
+  calculate the angles_deg section for a keyframes dictionary
+
+  :param keyframes: dict containing set_point, release_point, follow_through
   """
   logger.info("computing angles")
   stages = ['set_point', 'release_point', 'follow_through']
-  
+
   joint_map = {
     'left_knee_flexion':  ('left_hip', 'left_knee', 'left_ankle'),
     'right_knee_flexion': ('right_hip', 'right_knee', 'right_ankle'),
@@ -37,74 +39,87 @@ def compute_angle_features(baseline_json):
     'left_elbow_flexion': ('left_shoulder', 'left_elbow', 'left_wrist'),
     'right_elbow_flexion':('right_shoulder', 'right_elbow', 'right_wrist'),
   }
-  
+
   foot_map = {
     'left_foot_orientation':  ('left_knee', 'left_ankle', 'left_foot_index'),
     'right_foot_orientation': ('right_knee', 'right_ankle', 'right_foot_index')
   }
-  
-  data = baseline_json.get('baseline',{}).get('keyframes',{})
+
   for stage in stages:
-    frame_data = data[stage]
-    landmarks = frame_data.get('landmarks',{})
-    
+    frame_data = keyframes.get(stage)
+    if not isinstance(frame_data, dict):
+      continue
+
+    landmarks = frame_data.get('landmarks', {})
+    angles_deg = frame_data.setdefault('angles_deg', {})
+
     # body's angle
-    for angle_name, (key_a,key_b,key_c) in joint_map.items():
+    for angle_name, (key_a, key_b, key_c) in joint_map.items():
       landmark_a = landmarks.get(key_a)
       landmark_b = landmarks.get(key_b)
       landmark_c = landmarks.get(key_c)
-      
-      angle = calculate_angle(landmark_a,landmark_b,landmark_c)
-      frame_data['angles_deg'][angle_name] = angle
-      
+
+      angle = calculate_angle(landmark_a, landmark_b, landmark_c)
+      angles_deg[angle_name] = angle
+
     # foot's angle
-    for foot_name, (key_a,key_b,key_c) in foot_map.items():
+    for foot_name, (key_a, key_b, key_c) in foot_map.items():
       knee = landmarks.get(key_a)
       ankle = landmarks.get(key_b)
       foot_index = landmarks.get(key_c)
-      
+
       is_left_foot = True
       if "left" not in foot_name:
         is_left_foot = False
-        
-      angle = calculate_foot(knee,ankle,foot_index,is_left_foot)
-      frame_data['angles_deg'][foot_name] = angle
-      
+
+      angle = calculate_foot(knee, ankle, foot_index, is_left_foot)
+      angles_deg[foot_name] = angle
+
   logger.info("compute angles completed")
+  return keyframes
+
+
+def compute_angle_features(baseline_json):
+  """
+  calculate the angles_deg section in baseline.json
+
+  :param json: the json that has landmarks
+  """
+  data = baseline_json.get('baseline', {}).get('keyframes', {})
+  compute_angles_for_keyframes(data)
   return baseline_json
 
 
-
-def calculate_angle(landmark_a,landmark_b,landmark_c):
+def calculate_angle(landmark_a, landmark_b, landmark_c):
   """
   calculate the angle of joints
-  
+
   """
   # valid landmarks
-  if not all([landmark_a,landmark_b,landmark_c]):
+  if not all([landmark_a, landmark_b, landmark_c]):
     logger.error("missing landmarks")
     return None
-  
+
   try:
-    a = np.array([landmark_a['x'], landmark_a['y'], landmark_a['z']],dtype=float)
-    b = np.array([landmark_b['x'], landmark_b['y'], landmark_b['z']],dtype=float)
-    c = np.array([landmark_c['x'], landmark_c['y'], landmark_c['z']],dtype=float)
+    a = np.array([landmark_a['x'], landmark_a['y'], landmark_a['z']], dtype=float)
+    b = np.array([landmark_b['x'], landmark_b['y'], landmark_b['z']], dtype=float)
+    c = np.array([landmark_c['x'], landmark_c['y'], landmark_c['z']], dtype=float)
   except(TypeError, ValueError):
     logger.error("landmark parse error")
     return None
-  
+
   # vector
-  vec_ab = a-b
-  vec_bc = c-b
-  
+  vec_ab = a - b
+  vec_bc = c - b
+
   # norm of vectors
   norm_ab = np.linalg.norm(vec_ab)
   norm_bc = np.linalg.norm(vec_bc)
-  
+
   # dot product
   cos_angle = np.dot(vec_ab, vec_bc) / (norm_ab * norm_bc)
   cos_angle = np.clip(cos_angle, -1.0, 1.0)
-  
+
   angle = np.degrees(np.arccos(cos_angle))
   return float(np.round(angle, 2))
 
@@ -122,32 +137,32 @@ def calculate_foot(knee, ankle, foot_index, is_left_foot):
   :param is_left_foot: which foot
   """
   # valid landmarks
-  if not all([knee,ankle,foot_index]):
+  if not all([knee, ankle, foot_index]):
     logger.error("missing landmarks")
     return None
-  
+
   try:
-    a = np.array([knee['x'], knee['z']],dtype=float)
-    b = np.array([ankle['x'], ankle['z']],dtype=float)
-    c = np.array([foot_index['x'], foot_index['z']],dtype=float)
+    a = np.array([knee['x'], knee['z']], dtype=float)
+    b = np.array([ankle['x'], ankle['z']], dtype=float)
+    c = np.array([foot_index['x'], foot_index['z']], dtype=float)
   except(TypeError, ValueError):
     logger.error("landmark parse error")
     return None
-  
+
   # vector
-  vec_ab = b-a
-  vec_bc = c-b
-  
+  vec_ab = b - a
+  vec_bc = c - b
+
   # cross_product & dot_product
   cross_product = np.cross(vec_ab, vec_bc)
   dot_product   = np.dot(vec_ab, vec_bc)
-  
+
   angle_rad = np.arctan2(cross_product, dot_product)
   angle_deg = np.degrees(angle_rad)
-  
+
   if not is_left_foot:
         angle_deg = -angle_deg
-        
+
   return float(np.round(angle_deg, 2))
 
 
@@ -162,7 +177,7 @@ if __name__ == "__main__":
               "left_knee":   {"x": 0.0, "y": 1.0, "z": 0.0},
               "left_ankle":  {"x": 1.0, "y": 1.0, "z": 0.0},
               "left_foot_index":{"x": -0.5, "y": 0, "z": 2},
-              
+
               "right_hip":    {"x": 0.0, "y": 0.0, "z": 0.0},
               "right_knee":   {"x": 0.0, "y": 1.0, "z": 0.0},
               "right_ankle":  {"x": 1.0, "y": 1.0, "z": 0.0},
@@ -171,7 +186,7 @@ if __name__ == "__main__":
               "left_shoulder": {"x": 0.0, "y": 0.0, "z": 0.0},
               "left_elbow":    {"x": 1.0, "y": 0.0, "z": 0.0},
               "left_wrist":    {"x": 2.0, "y": 0.0, "z": 0.0},
-              
+
               "right_shoulder": {"x": 0.0, "y": 0.0, "z": 0.0},
               "right_elbow":    {"x": 1.0, "y": 0.0, "z": 0.0},
               "right_wrist":    {"x": 2.0, "y": 0.0, "z": 0.0}

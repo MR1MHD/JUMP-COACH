@@ -25,6 +25,37 @@ SRC_PATH = PROJECT_ROOT / "src"
 sys.path.insert(0, str(SRC_PATH))
 
 
+def run_baseline_mode(args, logger):
+    # Check if the video file exists
+    video_file = Path(args.video_path)
+    if not video_file.exists():
+        logger.error(f"Video file not found, paht:{args.video_path}")
+        logger.debug(f"Path:{args.video_path}")
+        return
+
+    print(f"Processing video: {args.video_path}")
+
+    # Create default configuration { you can expand / customize this as needed }
+    config = {
+        "fps": 30,
+        "resize": True,
+        "confidence_threshold": 0.5
+    }
+
+    # Runing the baseline pipeline here with try-catch
+    try:
+        baseline_model = build_baseline(str(video_file), config)
+
+        # Save the result to a JSON file
+        output_file = Path(args.output)
+        with open(output_file, "w") as f:
+            json.dump(baseline_model, f, indent=2)
+
+        logger.info(f"Success, Baseline model saved to: {args.output}")
+
+    except Exception as e:
+        logger.error("Error on processing video")
+        logger.debug(f"{e}")
 
 
 def main():
@@ -37,7 +68,7 @@ def main():
         format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
         handlers=[
             logging.FileHandler(log_filename, encoding="utf-8"),
-            logging.StreamHandler()         
+            logging.StreamHandler()
         ]
     )
     logger = logging.getLogger(__name__)
@@ -46,43 +77,13 @@ def main():
     # Parse command-line arguments with 2 required parameters:
     # 1. video_path: path to the input video file
     # 2. output: path to the output JSON file (optional, default: baseline_model.json)
-    
+
     parser = argparse.ArgumentParser(description="Build a baseline shooting form model from a video")
     parser.add_argument("video_path", help="Path to the video file")
     parser.add_argument("--output", default="baseline_model.json", help="Output JSON file path")
-    
+
     args = parser.parse_args()
-    
-    # Check if the video file exists
-    video_file = Path(args.video_path)
-    if not video_file.exists():
-        logger.error(f"Video file not found, paht:{args.video_path}")
-        logger.debug(f"Path:{args.video_path}")
-        return
-    
-    print(f"Processing video: {args.video_path}")
-    
-    # Create default configuration { you can expand / customize this as needed }
-    config = {
-        "fps": 30,
-        "resize": True,
-        "confidence_threshold": 0.5
-    }
-    
-    # Runing the baseline pipeline here with try-catch 
-    try:
-        baseline_model = build_baseline(str(video_file), config)
-        
-        # Save the result to a JSON file
-        output_file = Path(args.output)
-        with open(output_file, "w") as f:
-            json.dump(baseline_model, f, indent=2)
-        
-        logger.info(f"Success, Baseline model saved to: {args.output}")
-        
-    except Exception as e:
-        logger.error("Error on processing video")
-        logger.debug(f"{e}")
+    run_baseline_mode(args, logger)
 
 
 if __name__ == "__main__":
