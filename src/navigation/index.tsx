@@ -10,7 +10,7 @@ import { LoginScreen } from "./screens/Login";
 import { CreateAccount } from "./screens/CreateAccount";
 import { Dashboard } from "./screens/Dashboard";
 import { ResetPassword } from "./screens/ResetPassword";
-import { BestFormVideoUpload } from "./screens/BestFormVideoUpload";
+import { LiveStreaming } from "./screens/Streaming";
 import { Profile } from "./screens/Profile";
 import { Settings } from "./screens/Settings";
 import { NotFound } from "./screens/NotFound";
@@ -49,7 +49,7 @@ const appScreens = {
     },
   },
   BestFormVideoUpload: {
-    screen: BestFormVideoUpload,
+    screen: LiveStreaming,
     options: {
       title: "Analysis",
       headerShown: false,

@@ -3,7 +3,7 @@
     "name": "JumpCoachApp",
     "slug": "JumpCoachApp",
     "version": "1.0.0",
-    "orientation": "default",
+    "orientation": "portrait",
     "icon": "./img/Jump.png",
     "userInterfaceStyle": "automatic",
     "splash": {
@@ -11,7 +11,6 @@
       "resizeMode": "contain",
       "backgroundColor": "#ffffff"
     },
-    "newArchEnabled": true,
     "scheme": "jumpcoachapp",
     "ios": {
       "supportsTablet": true,
@@ -36,6 +35,11 @@
           "image": "./assets/splash-icon.png"
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "127eb720-d061-428e-a77b-f70ed60a2d81"
+      }
+    }
   }
 }

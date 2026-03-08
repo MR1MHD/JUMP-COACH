@@ -1,0 +1,396 @@
+import { useState, useRef, useEffect } from "react";
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+  Animated,
+} from "react-native";
+import { useNavigation } from "@react-navigation/native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import FontAwesome6 from "@expo/vector-icons/FontAwesome6";
+import {
+  RTCPeerConnection,
+  RTCSessionDescription,
+  RTCView,
+  mediaDevices,
+  registerGlobals,
+} from "react-native-webrtc";
+
+registerGlobals();
+
+const API_BASE = "http://10.240.255.253:7999";
+
+export function LiveStreaming() {
+  const [facing, setFacing] = useState<"user" | "environment">("environment");
+  const navigation = useNavigation();
+  const [streaming, setStreaming] = useState(false);
+  const [seconds, setSeconds] = useState(0);
+  const [localStream, setLocalStream] = useState<any>(null);
+
+  const pcRef = useRef<RTCPeerConnection | null>(null);
+  const localStreamRef = useRef<any>(null);
+
+  useEffect(() => {
+    let interval: NodeJS.Timeout | null = null;
+
+    if (streaming) {
+      interval = setInterval(() => {
+        setSeconds((s) => s + 1);
+      }, 1000);
+    } else {
+      setSeconds(0);
+      if (interval) clearInterval(interval);
+    }
+
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [streaming]);
+
+  const pulse = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    let animation: Animated.CompositeAnimation | null = null;
+
+    if (streaming) {
+      animation = Animated.loop(
+        Animated.sequence([
+          Animated.timing(pulse, {
+            toValue: 1.15,
+            duration: 600,
+            useNativeDriver: true,
+          }),
+          Animated.timing(pulse, {
+            toValue: 1,
+            duration: 600,
+            useNativeDriver: true,
+          }),
+        ])
+      );
+      animation.start();
+    } else {
+      pulse.stopAnimation();
+      pulse.setValue(1);
+    }
+
+    return () => {
+      if (animation) {
+        animation.stop();
+      }
+    };
+  }, [streaming, pulse]);
+
+  const waitForIceGatheringComplete = async (
+    pc: RTCPeerConnection,
+    timeoutMs: number = 10000
+  ): Promise<void> => {
+    const startedAt = Date.now();
+
+    while (pc.iceGatheringState !== "complete") {
+      if (Date.now() - startedAt > timeoutMs) {
+        throw new Error("Timed out waiting for ICE gathering to complete.");
+      }
+
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  };
+
+  const stopStreaming = () => {
+    try {
+      if (pcRef.current) {
+        (pcRef as any).current.oniceconnectionstatechange = null;
+        (pcRef as any).current.onconnectionstatechange = null;
+        (pcRef as any).current.onsignalingstatechange = null;
+        (pcRef as any).current.onicegatheringstatechange = null;
+
+        pcRef.current.getSenders().forEach((sender) => {
+          try {
+            sender.track?.stop();
+          } catch {}
+        });
+
+        pcRef.current.close();
+        pcRef.current = null;
+      }
+
+      if (localStreamRef.current) {
+        localStreamRef.current.getTracks().forEach((track: any) => {
+          try {
+            track.stop();
+          } catch {}
+        });
+        localStreamRef.current = null;
+      }
+
+      setLocalStream(null);
+      setStreaming(false);
+      console.log("WebRTC streaming stopped.");
+    } catch (error) {
+      console.warn("Failed to stop WebRTC streaming:", error);
+    }
+  };
+
+  const startStreaming = async () => {
+    try {
+      console.log("Requesting local media stream...");
+
+      console.log("Beforeeee");
+      const stream = await mediaDevices.getUserMedia({
+        audio: false,
+        video: {
+          frameRate: 30,
+          facingMode: facing,
+        },
+      });
+
+      console.log("AFTER");
+
+      console.log("Local media stream acquired.");
+      localStreamRef.current = stream;
+      setLocalStream(stream);
+
+
+      console.log("BEFORE");
+      const pc = new RTCPeerConnection({
+        iceServers: [],
+      });
+
+      console.log("AFTER");
+      pcRef.current = pc;
+
+      (pc as any).oniceconnectionstatechange = () => {
+        console.log("ICE connection state:", pc.iceConnectionState);
+      };
+
+      (pc as any).onconnectionstatechange = () => {
+        console.log("Peer connection state:", pc.connectionState);
+      };
+
+      (pc as any).onsignalingstatechange = () => {
+        console.log("Signaling state:", pc.signalingState);
+      };
+
+      (pc as any).onicegatheringstatechange = () => {
+        console.log("ICE gathering state changed:", pc.iceGatheringState);
+      };
+
+      stream.getTracks().forEach((track) => {
+        console.log("Adding local track:", track.kind);
+        pc.addTrack(track, stream);
+      });
+
+      console.log("Creating WebRTC offer...");
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+
+      console.log("Waiting for ICE gathering to complete...");
+      await waitForIceGatheringComplete(pc);
+
+      if (!pc.localDescription) {
+        throw new Error("Local description is null after setLocalDescription.");
+      }
+
+      const payload = {
+        sdp: pc.localDescription.sdp,
+        type: pc.localDescription.type,
+      };
+
+      console.log("Sending offer to backend:", `${API_BASE}/api/v1/offer`);
+      console.log("Offer type:", payload.type);
+      console.log("Offer SDP length:", payload.sdp?.length ?? 0);
+
+      const res = await fetch(`${API_BASE}/api/v1/offer`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+
+      console.log("Offer response status:", res.status);
+
+      if (!res.ok) {
+        const errorText = await res.text();
+        console.warn("Offer request failed:", errorText);
+        throw new Error(`Offer request failed with status ${res.status}`);
+      }
+
+      const answer = await res.json();
+
+      console.log("Received answer from backend.");
+      console.log("Answer type:", answer.type);
+      console.log("Answer SDP length:", answer.sdp?.length ?? 0);
+
+      await pc.setRemoteDescription(
+        new RTCSessionDescription({
+          sdp: answer.sdp,
+          type: answer.type,
+        })
+      );
+
+      console.log("Remote description applied successfully.");
+      setStreaming(true);
+      console.log("WebRTC streaming started successfully.");
+    } catch (error) {
+      console.warn("Failed to start WebRTC streaming:", error);
+      stopStreaming();
+    }
+  };
+
+  const toggleStreaming = async () => {
+    if (streaming) {
+      stopStreaming();
+    } else {
+      await startStreaming();
+    }
+  };
+
+  function toggleCameraFacing() {
+    if (streaming) return;
+    setFacing((current) => (current === "environment" ? "user" : "environment"));
+  }
+
+  function formatTime(totalSeconds: number) {
+    const m = Math.floor(totalSeconds / 60)
+      .toString()
+      .padStart(2, "0");
+    const s = (totalSeconds % 60).toString().padStart(2, "0");
+    return `${m}:${s}`;
+  }
+
+  function timer() {
+    return (
+      <View style={styles.timerContainer}>
+        <View style={styles.redDot} />
+        <Text style={styles.timerText}>{formatTime(seconds)}</Text>
+      </View>
+    );
+  }
+
+  useEffect(() => {
+    return () => {
+      stopStreaming();
+    };
+  }, []);
+
+  return (
+    <SafeAreaView style={styles.container}>
+      {localStream ? (
+        <RTCView
+          streamURL={localStream.toURL()}
+          style={styles.camera}
+          objectFit="cover"
+          mirror={facing === "user"}
+        />
+      ) : (
+        <View style={styles.camera} />
+      )}
+
+      {timer()}
+
+      <View style={styles.controls}>
+        <Pressable
+          onPress={() => navigation.goBack()}
+          disabled={streaming}
+          style={streaming ? styles.PressableDisabled : null}
+        >
+          <FontAwesome6 name="xmark" size={32} color="white" />
+        </Pressable>
+
+        <Animated.View style={{ transform: [{ scale: pulse }] }}>
+          <TouchableOpacity style={styles.recordButton} onPress={toggleStreaming}>
+            <View
+              style={[
+                styles.recordInnerCircle,
+                streaming && styles.recordInnerCircleActive,
+              ]}
+            />
+          </TouchableOpacity>
+        </Animated.View>
+
+        <Pressable
+          onPress={toggleCameraFacing}
+          disabled={streaming}
+          style={streaming ? styles.PressableDisabled : null}
+        >
+          <FontAwesome6 name="camera-rotate" size={32} color="white" />
+        </Pressable>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: "black",
+  },
+
+  camera: {
+    flex: 1,
+    backgroundColor: "black",
+  },
+
+  controls: {
+    position: "absolute",
+    bottom: 60,
+    width: "100%",
+    flexDirection: "row",
+    justifyContent: "space-evenly",
+    alignItems: "center",
+  },
+
+  recordButton: {
+    width: 75,
+    height: 75,
+    borderRadius: 75,
+    backgroundColor: "white",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+
+  recordInnerCircle: {
+    width: 55,
+    height: 55,
+    borderRadius: 55,
+    backgroundColor: "red",
+  },
+
+  recordInnerCircleActive: {
+    width: 35,
+    height: 35,
+    borderRadius: 8,
+    backgroundColor: "red",
+  },
+
+  PressableDisabled: {
+    opacity: 0.5,
+  },
+
+  timerContainer: {
+    position: "absolute",
+    top: 40,
+    alignSelf: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(0,0,0,0.6)",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+
+  redDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 10,
+    backgroundColor: "red",
+    marginRight: 8,
+  },
+
+  timerText: {
+    color: "white",
+    fontSize: 18,
+    fontWeight: "600",
+  },
+});
