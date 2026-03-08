@@ -46,13 +46,16 @@ async def offer(params: Offer):
                 logger.info(f"Track {track.kind} ended")
                 
             async def process_track():
+                from aiortc.mediastreams import MediaStreamError
                 try:
                     while True:
-                       # frame = await track.recv()
+                        frame = await track.recv()
                         # Currently we just log to indicate receiving frames.
                         # Do heavy ML processing on `frame` here
                         # frame.to_ndarray(format="bgr24") -> returns the target numpy array
                         pass 
+                except MediaStreamError:
+                    logger.info(f"Track {track.kind} has reached the end of the stream.")
                 except Exception as e:
                     logger.error(f"Error processing track: {e}")
                     
