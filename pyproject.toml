@@ -14,6 +14,7 @@ dependencies = [
   "flake8",
   "python-multipart",
   "aiortc",
+  "aiohttp",
 ]
 
 [build-system]
