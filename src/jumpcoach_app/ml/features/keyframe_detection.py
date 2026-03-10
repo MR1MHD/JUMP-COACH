@@ -3,221 +3,614 @@ USER STORY / TASK MAPPING (User Story 1):
 - Detect key moments (keyframes) in a free throw for baseline modeling
 
 OVERVIEW:
-This module performs keyframe detection over a cleaned pose landmark sequence. It
-computes simple time-series signals (wrist height, elbow flexion, elbow extension
-velocity) and selects indices for:
-  - set_point: ball/hand set before release (stable + near peak wrist height)
-  - release_point: moment of release (peak elbow extension velocity)
-  - follow_through: shortly after release (near max elbow extension)
+This module performs keyframe detection over a pose landmark sequence.
+The detection strategy is now modeled after the shot-segmentation logic used in
+segmentation.py, but adapted to operate entirely on pose frames rather than raw
+images.
+
+Keyframe mapping:
+  - set_point      = segmentation-style shot start
+  - release_point  = segmentation-style release
+  - follow_through = segmentation-style shot end
 
 SCOPE:
-- Operates on cleaned pose frames (not raw images)
-- Returns indices into the cleaned pose frame list
-- Uses lightweight heuristics (v1) designed to be iterated and improved
-
-LIBRARIES USED:
-- numpy: numeric operations for time-series analysis
+- Operates on pose frames (not raw images)
+- Returns indices into the original pose frame list
+- Can optionally isolate the first valid shot before assigning keyframes
 """
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 import logging
 import numpy as np
 
 logger = logging.getLogger(__name__)
 
 
-# -----------------------------
+# ----------------------------------------------------------------------
 # Public API
-# -----------------------------
+# ----------------------------------------------------------------------
 
 def detect_keyframes(
-    cleaned_pose_frames: List[Dict[str, Any]],
+    pose_frames: List[Dict[str, Any]],
     *,
-    # visibility gating
-    vis_min_release: float = 0.50,
-    # follow-through gap
-    follow_min_gap_ms: int = 250,
-    follow_max_gap_ms: int = 1500,
-    # set-point window relative to release
-    set_min_ms: int = 100,   # at least this many ms before release
-    set_max_ms: int = 600,   # at most this many ms before release
+    isolate_first_shot: bool = False,
+    min_visibility: float = 0.50,
+    ema_alpha: float = 0.35,
+    side_history_window: int = 12,
+    knee_bend_vel_threshold: float = -20.0,
+    elbow_load_vel_threshold: float = -15.0,
+    wrist_minus_shoulder_threshold: float = 0.01,
+    wrist_load_vel_min: float = 0.05,
+    load_frames_required: int = 2,
+    max_candidate_duration_ms: int = 900,
+    min_candidate_to_release_ms: int = 120,
+    release_elbow_vel_threshold: float = 55.0,
+    release_elbow_angle_min: float = 110.0,
+    release_frames_required: int = 2,
+    min_release_to_end_ms: int = 80,
+    min_tracking_duration_for_apex_ms: int = 320,
+    wrist_peak_drop_tolerance: float = 0.006,
+    elbow_peak_tolerance_deg: float = 2.0,
+    knee_peak_tolerance_deg: float = 2.0,
+    peak_settle_frames: int = 3,
 ) -> Dict[str, int]:
     """
-    Returns indices into cleaned_pose_frames:
+    Returns indices into pose_frames:
       {"set_point": i, "release_point": j, "follow_through": k}
-    """
-    if not isinstance(cleaned_pose_frames, list) or len(cleaned_pose_frames) < 5:
-        n = len(cleaned_pose_frames) if isinstance(cleaned_pose_frames, list) else 0
-        return {"set_point": 0, "release_point": max(0, n // 2), "follow_through": max(0, n - 1)}
 
-    # deterministic order
-    frames = sorted(
-        cleaned_pose_frames,
-        key=lambda f: int(f.get("timestamp_ms", 0)) if isinstance(f, dict) else 0
-    )
+    If isolate_first_shot=True, the detector first isolates the first valid shot
+    found in the sequence and then maps its start/release/end back to original
+    indices in pose_frames.
+
+    If isolate_first_shot=False, the detector assumes the input already represents
+    one shot and directly finds set/release/follow-through on the full sequence.
+    """
+    if not isinstance(pose_frames, list) or len(pose_frames) < 5:
+        n = len(pose_frames) if isinstance(pose_frames, list) else 0
+        return {
+            "set_point": 0,
+            "release_point": max(0, n // 2),
+            "follow_through": max(0, n - 1),
+        }
+
+    frames = pose_frames
     n = len(frames)
 
+    side = _choose_primary_side_visibility(
+        frames,
+        side_history_window=side_history_window,
+    )
+
+    signal_pack = _build_signal_pack(
+        frames,
+        side=side,
+        ema_alpha=ema_alpha,
+        min_visibility=min_visibility,
+    )
+
+    # Primary path: segmentation-style event detection on pose frames
+    if isolate_first_shot:
+        event_window = _find_first_valid_shot_window(
+            frames=frames,
+            side=side,
+            signals=signal_pack,
+            knee_bend_vel_threshold=knee_bend_vel_threshold,
+            elbow_load_vel_threshold=elbow_load_vel_threshold,
+            wrist_minus_shoulder_threshold=wrist_minus_shoulder_threshold,
+            wrist_load_vel_min=wrist_load_vel_min,
+            load_frames_required=load_frames_required,
+            max_candidate_duration_ms=max_candidate_duration_ms,
+            min_candidate_to_release_ms=min_candidate_to_release_ms,
+            release_elbow_vel_threshold=release_elbow_vel_threshold,
+            release_elbow_angle_min=release_elbow_angle_min,
+            release_frames_required=release_frames_required,
+            min_release_to_end_ms=min_release_to_end_ms,
+            min_tracking_duration_for_apex_ms=min_tracking_duration_for_apex_ms,
+            wrist_peak_drop_tolerance=wrist_peak_drop_tolerance,
+            elbow_peak_tolerance_deg=elbow_peak_tolerance_deg,
+            knee_peak_tolerance_deg=knee_peak_tolerance_deg,
+            peak_settle_frames=peak_settle_frames,
+        )
+
+        if event_window is not None:
+            start_idx, release_idx, end_idx = event_window
+            logger.info(
+                "detect_keyframes: isolated first valid shot | side=%s | set=%s | release=%s | follow=%s | n=%s",
+                side, start_idx, release_idx, end_idx, n
+            )
+            return {
+                "set_point": int(start_idx),
+                "release_point": int(release_idx),
+                "follow_through": int(end_idx),
+            }
+
+    # Single-shot path: detect events directly on the full sequence
+    single_shot_events = _detect_single_shot_keyframes_from_events(
+        frames=frames,
+        side=side,
+        signals=signal_pack,
+        knee_bend_vel_threshold=knee_bend_vel_threshold,
+        elbow_load_vel_threshold=elbow_load_vel_threshold,
+        wrist_minus_shoulder_threshold=wrist_minus_shoulder_threshold,
+        wrist_load_vel_min=wrist_load_vel_min,
+        load_frames_required=load_frames_required,
+        max_candidate_duration_ms=max_candidate_duration_ms,
+        min_candidate_to_release_ms=min_candidate_to_release_ms,
+        release_elbow_vel_threshold=release_elbow_vel_threshold,
+        release_elbow_angle_min=release_elbow_angle_min,
+        release_frames_required=release_frames_required,
+        min_release_to_end_ms=min_release_to_end_ms,
+        min_tracking_duration_for_apex_ms=min_tracking_duration_for_apex_ms,
+        wrist_peak_drop_tolerance=wrist_peak_drop_tolerance,
+        elbow_peak_tolerance_deg=elbow_peak_tolerance_deg,
+        knee_peak_tolerance_deg=knee_peak_tolerance_deg,
+        peak_settle_frames=peak_settle_frames,
+    )
+
+    if single_shot_events is not None:
+        start_idx, release_idx, end_idx = single_shot_events
+        logger.info(
+            "detect_keyframes: event-based single-shot detection | side=%s | set=%s | release=%s | follow=%s | n=%s",
+            side, start_idx, release_idx, end_idx, n
+        )
+        return {
+            "set_point": int(start_idx),
+            "release_point": int(release_idx),
+            "follow_through": int(end_idx),
+        }
+
+    # Final fallback: preserve graceful behavior if event detection cannot lock on
+    fallback = _fallback_keyframes(frames=frames, side=side)
+    logger.info(
+        "detect_keyframes: fallback path | side=%s | set=%s | release=%s | follow=%s | n=%s",
+        side,
+        fallback["set_point"],
+        fallback["release_point"],
+        fallback["follow_through"],
+        n,
+    )
+    return fallback
+
+
+# ----------------------------------------------------------------------
+# Event detection helpers
+# ----------------------------------------------------------------------
+
+def _find_first_valid_shot_window(
+    frames: List[Dict[str, Any]],
+    side: str,
+    signals: Dict[str, np.ndarray],
+    *,
+    knee_bend_vel_threshold: float,
+    elbow_load_vel_threshold: float,
+    wrist_minus_shoulder_threshold: float,
+    wrist_load_vel_min: float,
+    load_frames_required: int,
+    max_candidate_duration_ms: int,
+    min_candidate_to_release_ms: int,
+    release_elbow_vel_threshold: float,
+    release_elbow_angle_min: float,
+    release_frames_required: int,
+    min_release_to_end_ms: int,
+    min_tracking_duration_for_apex_ms: int,
+    wrist_peak_drop_tolerance: float,
+    elbow_peak_tolerance_deg: float,
+    knee_peak_tolerance_deg: float,
+    peak_settle_frames: int,
+) -> Optional[Tuple[int, int, int]]:
+    """
+    Scan a multi-shot sequence and return the first valid shot window:
+      (start_idx, release_idx, end_idx)
+    """
+    n = len(frames)
+    if n < 5:
+        return None
+
+    state = "WAITING"
+    load_counter = 0
+    release_counter = 0
+
+    candidate_start_idx: Optional[int] = None
+    release_idx: Optional[int] = None
+
+    wrist_peak_idx: Optional[int] = None
+    elbow_peak_idx: Optional[int] = None
+    knee_peak_idx: Optional[int] = None
+
+    best_wrist_y = np.inf
+    best_elbow_angle = -np.inf
+    best_knee_angle = -np.inf
+
+    wrist_settle = 0
+    elbow_settle = 0
+    knee_settle = 0
+
+    ts = signals["ts_ms"]
+    elbow_angle = signals["elbow_angle"]
+    elbow_vel = signals["elbow_vel"]
+    knee_angle = signals["knee_angle"]
+    knee_vel = signals["knee_vel"]
+    wrist_y = signals["wrist_y"]
+    wrist_vel_up = signals["wrist_vel_up"]
+    wrist_minus_shoulder = signals["wrist_minus_shoulder"]
+    visible = signals["valid_side_visible"]
+
+    for i in range(n):
+        if not visible[i]:
+            if state == "CANDIDATE":
+                state = "WAITING"
+                load_counter = 0
+                release_counter = 0
+                candidate_start_idx = None
+            continue
+
+        current_ts = ts[i]
+
+        is_load = (
+            _finite(knee_vel[i]) and knee_vel[i] <= knee_bend_vel_threshold and
+            _finite(elbow_vel[i]) and elbow_vel[i] <= elbow_load_vel_threshold and
+            _finite(wrist_minus_shoulder[i]) and wrist_minus_shoulder[i] >= wrist_minus_shoulder_threshold and
+            _finite(wrist_vel_up[i]) and wrist_vel_up[i] >= wrist_load_vel_min
+        )
+
+        if state == "WAITING":
+            if is_load:
+                load_counter += 1
+                if candidate_start_idx is None:
+                    candidate_start_idx = i
+                if load_counter >= max(1, load_frames_required):
+                    state = "CANDIDATE"
+            else:
+                load_counter = 0
+                candidate_start_idx = None
+            continue
+
+        if state == "CANDIDATE":
+            if candidate_start_idx is None:
+                candidate_start_idx = i
+
+            candidate_elapsed = current_ts - ts[candidate_start_idx]
+            if candidate_elapsed > max_candidate_duration_ms:
+                state = "WAITING"
+                load_counter = 0
+                release_counter = 0
+                candidate_start_idx = None
+                continue
+
+            release_ready = candidate_elapsed >= min_candidate_to_release_ms
+            is_release = (
+                release_ready and
+                _finite(elbow_vel[i]) and elbow_vel[i] >= release_elbow_vel_threshold and
+                _finite(elbow_angle[i]) and elbow_angle[i] >= release_elbow_angle_min
+            )
+
+            if is_release:
+                release_counter += 1
+            else:
+                release_counter = 0
+
+            if release_counter >= max(1, release_frames_required):
+                release_idx = i
+                state = "TRACKING"
+
+                # initialize peak tracking from the release frame
+                wrist_peak_idx = i
+                elbow_peak_idx = i
+                knee_peak_idx = i
+
+                best_wrist_y = wrist_y[i] if _finite(wrist_y[i]) else np.inf
+                best_elbow_angle = elbow_angle[i] if _finite(elbow_angle[i]) else -np.inf
+                best_knee_angle = knee_angle[i] if _finite(knee_angle[i]) else -np.inf
+
+                wrist_settle = 0
+                elbow_settle = 0
+                knee_settle = 0
+
+            continue
+
+        if state == "TRACKING":
+            if release_idx is None or candidate_start_idx is None:
+                return None
+
+            tracking_elapsed = current_ts - ts[release_idx]
+
+            # wrist peak: smallest y = highest wrist in image coordinates
+            if _finite(wrist_y[i]):
+                if wrist_y[i] < best_wrist_y - wrist_peak_drop_tolerance:
+                    best_wrist_y = wrist_y[i]
+                    wrist_peak_idx = i
+                    wrist_settle = 0
+                else:
+                    wrist_settle += 1
+
+            # elbow peak: largest angle = most extended
+            if _finite(elbow_angle[i]):
+                if elbow_angle[i] > best_elbow_angle + elbow_peak_tolerance_deg:
+                    best_elbow_angle = elbow_angle[i]
+                    elbow_peak_idx = i
+                    elbow_settle = 0
+                else:
+                    elbow_settle += 1
+
+            # knee peak: largest angle = most extended
+            if _finite(knee_angle[i]):
+                if knee_angle[i] > best_knee_angle + knee_peak_tolerance_deg:
+                    best_knee_angle = knee_angle[i]
+                    knee_peak_idx = i
+                    knee_settle = 0
+                else:
+                    knee_settle += 1
+
+            if tracking_elapsed < min_release_to_end_ms:
+                continue
+
+            if tracking_elapsed < min_tracking_duration_for_apex_ms:
+                continue
+
+            peaks_settled = (
+                wrist_settle >= peak_settle_frames and
+                elbow_settle >= peak_settle_frames and
+                knee_settle >= peak_settle_frames
+            )
+
+            if peaks_settled:
+                end_idx = max(
+                    idx for idx in (
+                        wrist_peak_idx,
+                        elbow_peak_idx,
+                        knee_peak_idx,
+                    ) if idx is not None
+                )
+                start_idx = candidate_start_idx
+                if start_idx < release_idx < end_idx:
+                    return int(start_idx), int(release_idx), int(end_idx)
+
+                return _repair_ordering(
+                    n=n,
+                    start_idx=start_idx,
+                    release_idx=release_idx,
+                    end_idx=end_idx,
+                )
+
+    return None
+
+
+def _detect_single_shot_keyframes_from_events(
+    frames: List[Dict[str, Any]],
+    side: str,
+    signals: Dict[str, np.ndarray],
+    *,
+    knee_bend_vel_threshold: float,
+    elbow_load_vel_threshold: float,
+    wrist_minus_shoulder_threshold: float,
+    wrist_load_vel_min: float,
+    load_frames_required: int,
+    max_candidate_duration_ms: int,
+    min_candidate_to_release_ms: int,
+    release_elbow_vel_threshold: float,
+    release_elbow_angle_min: float,
+    release_frames_required: int,
+    min_release_to_end_ms: int,
+    min_tracking_duration_for_apex_ms: int,
+    wrist_peak_drop_tolerance: float,
+    elbow_peak_tolerance_deg: float,
+    knee_peak_tolerance_deg: float,
+    peak_settle_frames: int,
+) -> Optional[Tuple[int, int, int]]:
+    """
+    Detect keyframes on a sequence that is expected to already represent one shot.
+    First tries the full segmentation-inspired state machine. If that fails, derive
+    a start from the region before the best release candidate and derive end from
+    stabilized post-release peaks.
+    """
+    shot_window = _find_first_valid_shot_window(
+        frames=frames,
+        side=side,
+        signals=signals,
+        knee_bend_vel_threshold=knee_bend_vel_threshold,
+        elbow_load_vel_threshold=elbow_load_vel_threshold,
+        wrist_minus_shoulder_threshold=wrist_minus_shoulder_threshold,
+        wrist_load_vel_min=wrist_load_vel_min,
+        load_frames_required=load_frames_required,
+        max_candidate_duration_ms=max_candidate_duration_ms,
+        min_candidate_to_release_ms=min_candidate_to_release_ms,
+        release_elbow_vel_threshold=release_elbow_vel_threshold,
+        release_elbow_angle_min=release_elbow_angle_min,
+        release_frames_required=release_frames_required,
+        min_release_to_end_ms=min_release_to_end_ms,
+        min_tracking_duration_for_apex_ms=min_tracking_duration_for_apex_ms,
+        wrist_peak_drop_tolerance=wrist_peak_drop_tolerance,
+        elbow_peak_tolerance_deg=elbow_peak_tolerance_deg,
+        knee_peak_tolerance_deg=knee_peak_tolerance_deg,
+        peak_settle_frames=peak_settle_frames,
+    )
+    if shot_window is not None:
+        return shot_window
+
+    # Fallback within a single-shot clip:
+    # 1) release from strongest extension event
+    # 2) start from last loading region before release
+    # 3) end from latest of wrist/elbow/knee post-release peaks
+    ts = signals["ts_ms"]
+    elbow_angle = signals["elbow_angle"]
+    elbow_vel = signals["elbow_vel"]
+    knee_angle = signals["knee_angle"]
+    knee_vel = signals["knee_vel"]
+    wrist_y = signals["wrist_y"]
+    wrist_vel_up = signals["wrist_vel_up"]
+    wrist_minus_shoulder = signals["wrist_minus_shoulder"]
+    visible = signals["valid_side_visible"]
+
+    n = len(frames)
+    if n < 5:
+        return None
+
+    score = np.array(elbow_vel, dtype=float)
+    score[~visible] = -np.inf
+    if np.all(~np.isfinite(score)):
+        return None
+
+    release_idx = int(np.nanargmax(score))
+    release_idx = _clamp(release_idx, 1, n - 2)
+
+    start_idx = 0
+    consecutive_load = 0
+    last_load_start = None
+
+    for i in range(release_idx):
+        is_load = (
+            visible[i] and
+            _finite(knee_vel[i]) and knee_vel[i] <= knee_bend_vel_threshold and
+            _finite(elbow_vel[i]) and elbow_vel[i] <= elbow_load_vel_threshold and
+            _finite(wrist_minus_shoulder[i]) and wrist_minus_shoulder[i] >= wrist_minus_shoulder_threshold and
+            _finite(wrist_vel_up[i]) and wrist_vel_up[i] >= wrist_load_vel_min
+        )
+
+        if is_load:
+            consecutive_load += 1
+            if consecutive_load == 1:
+                last_load_start = i
+        else:
+            if consecutive_load >= max(1, load_frames_required) and last_load_start is not None:
+                start_idx = last_load_start
+            consecutive_load = 0
+            last_load_start = None
+
+    if consecutive_load >= max(1, load_frames_required) and last_load_start is not None:
+        start_idx = last_load_start
+
+    min_end_idx = _first_index_at_or_after(ts, float(ts[release_idx]) + float(min_tracking_duration_for_apex_ms))
+    if min_end_idx is None:
+        min_end_idx = min(n - 1, release_idx + 1)
+
+    wrist_peak_idx = _arg_best_wrist_peak(wrist_y, start=min_end_idx, end=n)
+    elbow_peak_idx = _arg_best_peak(elbow_angle, start=min_end_idx, end=n, mode="max")
+    knee_peak_idx = _arg_best_peak(knee_angle, start=min_end_idx, end=n, mode="max")
+
+    end_idx = max(wrist_peak_idx, elbow_peak_idx, knee_peak_idx)
+    return _repair_ordering(n=n, start_idx=start_idx, release_idx=release_idx, end_idx=end_idx)
+
+
+# ----------------------------------------------------------------------
+# Signal building
+# ----------------------------------------------------------------------
+
+def _build_signal_pack(
+    frames: List[Dict[str, Any]],
+    side: str,
+    *,
+    ema_alpha: float,
+    min_visibility: float,
+) -> Dict[str, np.ndarray]:
     ts_ms = _compute_timestamp_series(frames)
 
-    # 1) choose side using visibility-weighted score (middle 60% of clip)
-    side = _choose_primary_side_visibility(frames)
+    elbow_angle_raw = _compute_elbow_flexion_series(frames, side)
+    knee_angle_raw = _compute_knee_flexion_series(frames, side)
+    wrist_y_raw = _compute_wrist_y_series(frames, side)
+    shoulder_y_raw = _compute_shoulder_y_series(frames, side)
+    hip_y_raw = _compute_hip_y_series(frames, side)
 
-    elbow_angles = _nan_interpolate(_compute_elbow_flexion_series(frames, side))
-    wrist_y = _nan_interpolate(_compute_wrist_y_series(frames, side))
+    elbow_angle = _ema_nan(elbow_angle_raw, alpha=ema_alpha)
+    knee_angle = _ema_nan(knee_angle_raw, alpha=ema_alpha)
+    wrist_y = _ema_nan(wrist_y_raw, alpha=ema_alpha)
+    shoulder_y = _ema_nan(shoulder_y_raw, alpha=ema_alpha)
+    hip_y = _ema_nan(hip_y_raw, alpha=ema_alpha)
 
-    if np.all(np.isnan(elbow_angles)) or np.all(np.isnan(wrist_y)):
-        return {"set_point": 0, "release_point": n // 2, "follow_through": n - 1}
+    elbow_vel = _derivative(elbow_angle, ts_ms)
+    knee_vel = _derivative(knee_angle, ts_ms)
+    wrist_vel_up = -_derivative(wrist_y, ts_ms)
+    shoulder_vel_up = -_derivative(shoulder_y, ts_ms)
 
-    # 2) release = max elbow extension velocity, but prefer good visibility at release
-    # NOTE: elbow_angles here is the interior elbow angle (≈180 straight). Extension => increasing angle.
-    elbow_vel = _derivative(elbow_angles, ts_ms)  # deg/s
-    elbow_vel_s = _moving_average(elbow_vel, window=7)
+    wrist_minus_shoulder = shoulder_y - wrist_y
 
-    wrist_vis = _compute_visibility_series(frames, f"{side}_wrist")
-    elbow_vis = _compute_visibility_series(frames, f"{side}_elbow")
-
-    # mask: require decent visibility at release candidate
-    valid = (wrist_vis >= vis_min_release) & (elbow_vis >= vis_min_release)
-
-    # if too strict, relax to "at least one is decent"
-    if np.sum(valid) < max(5, int(0.05 * n)):
-        valid = (wrist_vis >= vis_min_release) | (elbow_vis >= vis_min_release)
-
-    # if still too strict, accept anything
-    if np.sum(valid) == 0:
-        valid = np.ones(n, dtype=bool)
-
-    # apply mask to velocity for argmax
-    score = np.array(elbow_vel_s, dtype=float)
-    score[~valid] = -np.inf
-
-    release_idx = int(np.argmax(score))
-
-    # guardrails: avoid extreme edges
-    release_idx = _clamp(release_idx, lo=int(0.10 * n), hi=int(0.90 * n))
-
-    # 3) follow-through = max elbow extension after release, but enforce min gap
-    t_release = float(ts_ms[release_idx]) if not np.isnan(ts_ms[release_idx]) else float(release_idx) * (1000.0 / 30.0)
-
-    follow_start_idx = _first_index_at_or_after(ts_ms, t_release + float(follow_min_gap_ms))
-    follow_end_idx = _first_index_at_or_after(ts_ms, t_release + float(follow_max_gap_ms))
-
-    if follow_start_idx is None:
-        follow_start_idx = min(n - 1, release_idx + 1)
-
-    if follow_end_idx is None:
-        follow_end_idx = n  # slice end
-
-    follow_start_idx = max(int(follow_start_idx), release_idx + 1)
-    follow_end_idx = max(int(follow_end_idx), follow_start_idx + 1)
-
-    post = elbow_angles[follow_start_idx:follow_end_idx]
-    if len(post) == 0 or np.all(np.isnan(post)):
-        follow_idx = min(n - 1, follow_start_idx)
-    else:
-        follow_idx = follow_start_idx + int(np.nanargmax(post))
-
-    # 4) set point = "loaded/ready" moment shortly before release
-    # We search in [release - set_max_ms, release - set_min_ms] and pick the MOST LOADED elbow:
-    # interior angle smaller => elbow more bent.
-    t_release = float(ts_ms[release_idx])
-
-    pre_start = _first_index_at_or_after(ts_ms, t_release - float(set_max_ms))
-    pre_end = _first_index_at_or_after(ts_ms, t_release - float(set_min_ms))
-
-    if pre_start is None:
-        pre_start = max(0, release_idx - int(0.30 * n))
-    if pre_end is None:
-        pre_end = release_idx
-
-    # clamp to valid ordering (ensure non-empty slice)
-    pre_start = max(0, min(int(pre_start), release_idx - 1))
-    pre_end = max(pre_start + 1, min(int(pre_end), release_idx))
-
-    elbow_pre = elbow_angles[pre_start:pre_end]
-
-    if len(elbow_pre) < 1 or np.all(np.isnan(elbow_pre)):
-        set_idx = max(0, release_idx - 1)
-    else:
-        local_idx = int(np.nanargmin(elbow_pre))
-        set_idx = pre_start + local_idx
-
-    # enforce ordering
-    set_idx = _clamp(set_idx, lo=0, hi=max(0, release_idx - 1))
-    follow_idx = _clamp(follow_idx, lo=release_idx + 1, hi=n - 1)
-
-    # final sanity
-    if not (set_idx < release_idx < follow_idx):
-        set_idx = max(0, release_idx - max(1, int(0.10 * n)))
-        follow_idx = min(n - 1, release_idx + max(1, int(0.10 * n)))
-
-    logger.info(
-        f"detect_keyframes: side={side}, set={set_idx}, release={release_idx}, follow={follow_idx} (n={n})"
+    valid_side_visible = _compute_required_side_visibility_mask(
+        frames=frames,
+        side=side,
+        min_visibility=min_visibility,
     )
 
     return {
-        "set_point": int(set_idx),
-        "release_point": int(release_idx),
-        "follow_through": int(follow_idx),
+        "ts_ms": ts_ms,
+        "elbow_angle": elbow_angle,
+        "knee_angle": knee_angle,
+        "wrist_y": wrist_y,
+        "shoulder_y": shoulder_y,
+        "hip_y": hip_y,
+        "elbow_vel": elbow_vel,
+        "knee_vel": knee_vel,
+        "wrist_vel_up": wrist_vel_up,
+        "shoulder_vel_up": shoulder_vel_up,
+        "wrist_minus_shoulder": wrist_minus_shoulder,
+        "valid_side_visible": valid_side_visible,
     }
 
 
-# -----------------------------
-# Side selection (visibility-based)
-# -----------------------------
+# ----------------------------------------------------------------------
+# Side selection
+# ----------------------------------------------------------------------
 
-def _choose_primary_side_visibility(frames: List[Dict[str, Any]]) -> str:
+def _choose_primary_side_visibility(
+    frames: List[Dict[str, Any]],
+    *,
+    side_history_window: int = 12,
+) -> str:
     """
-    Choose side by visibility quality over the middle 60% of frames.
-    Score = median(wrist_vis + elbow_vis) + 0.25 * median(shoulder_vis)
-    Break ties by wrist height (higher wrist = smaller y).
+    Choose the more reliable side from recent visibility history.
+    This mirrors the idea from segmentation.py but works on pose frames only.
     """
-    n = len(frames)
-    a = int(0.20 * n)
-    b = int(0.80 * n)
-    if b <= a:
-        a, b = 0, n
-
-    def score_side(side: str) -> float:
-        wv = _compute_visibility_series(frames[a:b], f"{side}_wrist")
-        ev = _compute_visibility_series(frames[a:b], f"{side}_elbow")
-        sv = _compute_visibility_series(frames[a:b], f"{side}_shoulder")
-
-        core = np.nanmedian(wv + ev)
-        shoulder = np.nanmedian(sv)
-        if np.isnan(core):
-            core = -1.0
-        if np.isnan(shoulder):
-            shoulder = 0.0
-        return float(core + 0.25 * shoulder)
-
-    right_score = score_side("right")
-    left_score = score_side("left")
-
-    if right_score > left_score + 1e-6:
+    if len(frames) == 0:
         return "right"
-    if left_score > right_score + 1e-6:
-        return "left"
 
-    # tie-break: prefer higher wrist (smaller y)
-    ry = _compute_wrist_y_series(frames[a:b], "right")
-    ly = _compute_wrist_y_series(frames[a:b], "left")
-    ry_m = np.nanmedian(ry) if not np.all(np.isnan(ry)) else np.inf
-    ly_m = np.nanmedian(ly) if not np.all(np.isnan(ly)) else np.inf
-    return "right" if ry_m < ly_m else "left"
+    left_scores: List[float] = []
+    right_scores: List[float] = []
+
+    for fr in frames:
+        lms = fr.get("landmarks", {}) if isinstance(fr, dict) else {}
+        if not isinstance(lms, dict):
+            continue
+
+        lw = _lm_vis(lms.get("left_wrist"))
+        le = _lm_vis(lms.get("left_elbow"))
+        ls = _lm_vis(lms.get("left_shoulder"))
+
+        rw = _lm_vis(lms.get("right_wrist"))
+        re = _lm_vis(lms.get("right_elbow"))
+        rs = _lm_vis(lms.get("right_shoulder"))
+
+        left_scores.append(lw + le + 0.25 * ls)
+        right_scores.append(rw + re + 0.25 * rs)
+
+    if len(left_scores) == 0 or len(right_scores) == 0:
+        return "right"
+
+    if side_history_window > 0:
+        left_scores = left_scores[-side_history_window:]
+        right_scores = right_scores[-side_history_window:]
+
+    left_med = np.nanmedian(left_scores)
+    right_med = np.nanmedian(right_scores)
+
+    if _finite(left_med) and _finite(right_med):
+        if left_med > right_med + 1e-6:
+            return "left"
+        if right_med > left_med + 1e-6:
+            return "right"
+
+    # tie-break: higher wrist (smaller y)
+    ly = _compute_wrist_y_series(frames, "left")
+    ry = _compute_wrist_y_series(frames, "right")
+    ly_med = np.nanmedian(ly) if not np.all(np.isnan(ly)) else np.inf
+    ry_med = np.nanmedian(ry) if not np.all(np.isnan(ry)) else np.inf
+    return "left" if ly_med < ry_med else "right"
 
 
-# -----------------------------
+# ----------------------------------------------------------------------
 # Series computation helpers
-# -----------------------------
+# ----------------------------------------------------------------------
 
 def _compute_elbow_flexion_series(frames: List[Dict[str, Any]], side: str) -> np.ndarray:
-    """
-    Elbow interior angle at elbow joint in degrees: angle(shoulder - elbow - wrist).
-    Straight arm ≈ 180. Bent arm < 180.
-    """
     ang = np.full((len(frames),), np.nan, dtype=float)
     s_key = f"{side}_shoulder"
     e_key = f"{side}_elbow"
@@ -233,32 +626,56 @@ def _compute_elbow_flexion_series(frames: List[Dict[str, Any]], side: str) -> np
         if p1 is None or p2 is None or p3 is None:
             continue
         ang[i] = _angle_deg(p1, p2, p3)
+
+    return ang
+
+
+def _compute_knee_flexion_series(frames: List[Dict[str, Any]], side: str) -> np.ndarray:
+    ang = np.full((len(frames),), np.nan, dtype=float)
+    h_key = f"{side}_hip"
+    k_key = f"{side}_knee"
+    a_key = f"{side}_ankle"
+
+    for i, fr in enumerate(frames):
+        lms = fr.get("landmarks", {}) if isinstance(fr, dict) else {}
+        if not isinstance(lms, dict):
+            continue
+        p1 = _lm_xyz(lms.get(h_key))
+        p2 = _lm_xyz(lms.get(k_key))
+        p3 = _lm_xyz(lms.get(a_key))
+        if p1 is None or p2 is None or p3 is None:
+            continue
+        ang[i] = _angle_deg(p1, p2, p3)
+
     return ang
 
 
 def _compute_wrist_y_series(frames: List[Dict[str, Any]], side: str) -> np.ndarray:
-    y = np.full((len(frames),), np.nan, dtype=float)
-    w_key = f"{side}_wrist"
+    return _compute_landmark_scalar_series(frames, f"{side}_wrist", "y")
+
+
+def _compute_shoulder_y_series(frames: List[Dict[str, Any]], side: str) -> np.ndarray:
+    return _compute_landmark_scalar_series(frames, f"{side}_shoulder", "y")
+
+
+def _compute_hip_y_series(frames: List[Dict[str, Any]], side: str) -> np.ndarray:
+    return _compute_landmark_scalar_series(frames, f"{side}_hip", "y")
+
+
+def _compute_landmark_scalar_series(
+    frames: List[Dict[str, Any]],
+    landmark_name: str,
+    field_name: str,
+) -> np.ndarray:
+    out = np.full((len(frames),), np.nan, dtype=float)
     for i, fr in enumerate(frames):
         lms = fr.get("landmarks", {}) if isinstance(fr, dict) else {}
         if not isinstance(lms, dict):
             continue
-        w = lms.get(w_key, None)
-        if isinstance(w, dict) and w.get("y") is not None:
-            y[i] = float(w["y"])
-    return y
-
-
-def _compute_visibility_series(frames: List[Dict[str, Any]], landmark_name: str) -> np.ndarray:
-    v = np.full((len(frames),), np.nan, dtype=float)
-    for i, fr in enumerate(frames):
-        lms = fr.get("landmarks", {}) if isinstance(fr, dict) else {}
-        if not isinstance(lms, dict):
-            continue
-        lm = lms.get(landmark_name, None)
-        if isinstance(lm, dict) and lm.get("visibility") is not None:
-            v[i] = float(lm["visibility"])
-    return v
+        lm = lms.get(landmark_name)
+        if isinstance(lm, dict) and lm.get(field_name) is not None:
+            out[i] = float(lm[field_name])
+    return out
 
 
 def _compute_timestamp_series(frames: List[Dict[str, Any]]) -> np.ndarray:
@@ -267,21 +684,85 @@ def _compute_timestamp_series(frames: List[Dict[str, Any]]) -> np.ndarray:
         if isinstance(fr, dict) and fr.get("timestamp_ms") is not None:
             t[i] = float(fr["timestamp_ms"])
         else:
-            t[i] = float(i) * (1000.0 / 30.0)  # fallback 30fps
+            t[i] = float(i) * (1000.0 / 30.0)
     return t
 
 
-# -----------------------------
-# Math helpers
-# -----------------------------
+def _compute_required_side_visibility_mask(
+    frames: List[Dict[str, Any]],
+    side: str,
+    min_visibility: float,
+) -> np.ndarray:
+    """
+    Require the same core joints segmentation depends on:
+    shoulder, elbow, wrist, hip, knee, ankle.
+    """
+    out = np.zeros((len(frames),), dtype=bool)
+    req = [
+        f"{side}_shoulder",
+        f"{side}_elbow",
+        f"{side}_wrist",
+        f"{side}_hip",
+        f"{side}_knee",
+        f"{side}_ankle",
+    ]
+
+    for i, fr in enumerate(frames):
+        lms = fr.get("landmarks", {}) if isinstance(fr, dict) else {}
+        if not isinstance(lms, dict):
+            continue
+
+        ok = True
+        for name in req:
+            lm = lms.get(name)
+            if not isinstance(lm, dict):
+                ok = False
+                break
+            vis = lm.get("visibility")
+            x = lm.get("x")
+            y = lm.get("y")
+            z = lm.get("z")
+            if vis is None or x is None or y is None or z is None:
+                ok = False
+                break
+            try:
+                if float(vis) < float(min_visibility):
+                    ok = False
+                    break
+            except Exception:
+                ok = False
+                break
+
+        out[i] = ok
+
+    return out
+
+
+# ----------------------------------------------------------------------
+# Math / signal helpers
+# ----------------------------------------------------------------------
 
 def _lm_xyz(lm: Any) -> Optional[np.ndarray]:
     if not isinstance(lm, dict):
         return None
-    x, y, z = lm.get("x"), lm.get("y"), lm.get("z")
+    x = lm.get("x")
+    y = lm.get("y")
+    z = lm.get("z")
     if x is None or y is None or z is None:
         return None
     return np.array([float(x), float(y), float(z)], dtype=float)
+
+
+def _lm_vis(lm: Any) -> float:
+    if not isinstance(lm, dict):
+        return 0.0
+    v = lm.get("visibility")
+    if v is None:
+        return 0.0
+    try:
+        return float(v)
+    except Exception:
+        return 0.0
 
 
 def _angle_deg(a: np.ndarray, b: np.ndarray, c: np.ndarray) -> float:
@@ -311,28 +792,47 @@ def _derivative(values: np.ndarray, t_ms: np.ndarray) -> np.ndarray:
             continue
         out[i + 1] = dv[i] / dt[i]
 
-    out[0] = out[1] if len(out) > 1 else out[0]
+    if len(out) > 1:
+        out[0] = out[1]
     return out
 
 
-def _moving_average(x: np.ndarray, window: int = 5) -> np.ndarray:
+def _ema_nan(x: np.ndarray, alpha: float = 0.35) -> np.ndarray:
     x = np.array(x, dtype=float)
-    if window < 3 or len(x) < window:
+    if len(x) == 0:
         return x
-    w = np.ones(window, dtype=float) / float(window)
-    pad = window // 2
-    xp = np.pad(x, (pad, pad), mode="edge")
-    return np.convolve(xp, w, mode="valid")
+
+    out = np.full_like(x, np.nan)
+    last = np.nan
+    for i, val in enumerate(x):
+        if np.isnan(val):
+            out[i] = last
+            continue
+        if np.isnan(last):
+            last = val
+        else:
+            last = alpha * val + (1.0 - alpha) * last
+        out[i] = last
+
+    if np.all(np.isnan(out)):
+        return x
+    return out
 
 
-def _nan_interpolate(x: np.ndarray) -> np.ndarray:
-    x = np.array(x, dtype=float)
-    if len(x) == 0 or np.all(np.isnan(x)):
-        return x
-    idx = np.arange(len(x))
-    good = ~np.isnan(x)
-    x[~good] = np.interp(idx[~good], idx[good], x[good])
-    return x
+def _finite(x: Any) -> bool:
+    try:
+        return bool(np.isfinite(float(x)))
+    except Exception:
+        return False
+
+
+def _clamp(v: int, lo: int, hi: int) -> int:
+    v = int(v)
+    lo = int(lo)
+    hi = int(hi)
+    if hi < lo:
+        return lo
+    return max(lo, min(hi, v))
 
 
 def _first_index_at_or_after(ts: np.ndarray, target_ms: float) -> Optional[int]:
@@ -347,10 +847,75 @@ def _first_index_at_or_after(ts: np.ndarray, target_ms: float) -> Optional[int]:
     return int(idxs[0])
 
 
-def _clamp(v, lo, hi) -> int:
-    v = int(v)
-    lo = int(lo)
-    hi = int(hi)
-    if hi < lo:
-        return lo
-    return max(lo, min(hi, v))
+def _arg_best_peak(series: np.ndarray, start: int, end: int, mode: str = "max") -> int:
+    start = _clamp(start, 0, max(0, len(series) - 1))
+    end = _clamp(end, start + 1, len(series))
+    window = np.array(series[start:end], dtype=float)
+    if len(window) == 0 or np.all(np.isnan(window)):
+        return start
+
+    if mode == "max":
+        local = int(np.nanargmax(window))
+    else:
+        local = int(np.nanargmin(window))
+    return start + local
+
+
+def _arg_best_wrist_peak(series: np.ndarray, start: int, end: int) -> int:
+    # Smaller y means higher wrist in image coordinates
+    return _arg_best_peak(series, start=start, end=end, mode="min")
+
+
+def _repair_ordering(n: int, start_idx: int, release_idx: int, end_idx: int) -> Tuple[int, int, int]:
+    start_idx = _clamp(start_idx, 0, max(0, n - 3))
+    release_idx = _clamp(release_idx, start_idx + 1, max(start_idx + 1, n - 2))
+    end_idx = _clamp(end_idx, release_idx + 1, max(release_idx + 1, n - 1))
+    return int(start_idx), int(release_idx), int(end_idx)
+
+
+# ----------------------------------------------------------------------
+# Final fallback
+# ----------------------------------------------------------------------
+
+def _fallback_keyframes(frames: List[Dict[str, Any]], side: str) -> Dict[str, int]:
+    """
+    Final low-risk fallback preserving behavior similar to the old implementation.
+    """
+    n = len(frames)
+    if n < 5:
+        return {
+            "set_point": 0,
+            "release_point": max(0, n // 2),
+            "follow_through": max(0, n - 1),
+        }
+
+    ts_ms = _compute_timestamp_series(frames)
+    elbow_angles = _ema_nan(_compute_elbow_flexion_series(frames, side), alpha=0.35)
+    elbow_vel = _derivative(elbow_angles, ts_ms)
+
+    score = np.array(elbow_vel, dtype=float)
+    if np.all(np.isnan(score)):
+        release_idx = n // 2
+    else:
+        release_idx = int(np.nanargmax(score))
+    release_idx = _clamp(release_idx, 1, n - 2)
+
+    pre = np.array(elbow_angles[:release_idx], dtype=float)
+    if len(pre) == 0 or np.all(np.isnan(pre)):
+        set_idx = max(0, release_idx - 1)
+    else:
+        set_idx = int(np.nanargmin(pre))
+    set_idx = _clamp(set_idx, 0, max(0, release_idx - 1))
+
+    post = np.array(elbow_angles[release_idx + 1:], dtype=float)
+    if len(post) == 0 or np.all(np.isnan(post)):
+        follow_idx = min(n - 1, release_idx + 1)
+    else:
+        follow_idx = release_idx + 1 + int(np.nanargmax(post))
+    follow_idx = _clamp(follow_idx, release_idx + 1, n - 1)
+
+    return {
+        "set_point": int(set_idx),
+        "release_point": int(release_idx),
+        "follow_through": int(follow_idx),
+    }

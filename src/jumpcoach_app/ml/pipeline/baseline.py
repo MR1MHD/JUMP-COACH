@@ -125,6 +125,27 @@ def _sanitize_for_json(obj):
     return obj
 
 
+def _find_nearest_timestamp_index(frames: List[Dict[str, Any]], target_timestamp_ms: int) -> int:
+    if not isinstance(frames, list) or len(frames) == 0:
+        return 0
+
+    best_idx = 0
+    best_diff = float("inf")
+
+    for i, frame in enumerate(frames):
+        if not isinstance(frame, dict):
+            continue
+        ts = frame.get("timestamp_ms", None)
+        if ts is None:
+            continue
+        diff = abs(int(ts) - int(target_timestamp_ms))
+        if diff < best_diff:
+            best_diff = diff
+            best_idx = i
+
+    return best_idx
+
+
 def build_baseline(video_path, config):
 
     # Set-up logger
@@ -207,8 +228,6 @@ def build_baseline(video_path, config):
             "Make sure pose_cleaning.py defines clean_pose_sequence(pose_frames)."
         ) from e
 
-    cleaned_pose_frames = clean_pose_sequence(pose_frames=pose_frames)
-
     # ------------------------------------------------------------------
     # Stage 4: Feature Extraction (angles.py)
     # ------------------------------------------------------------------
@@ -242,12 +261,24 @@ def build_baseline(video_path, config):
         ) from e
 
     try:
-        if isinstance(cleaned_pose_frames, list) and len(cleaned_pose_frames) > 0:
-            # detect_keyframes returns indices into cleaned_pose_frames
-            idx_map = detect_keyframes(cleaned_pose_frames)
+        if isinstance(pose_frames, list) and len(pose_frames) > 0:
+            idx_map = detect_keyframes(pose_frames, isolate_first_shot=True)
 
-            for kf_name, idx in idx_map.items():
-                pf = cleaned_pose_frames[idx]
+            cleaned_pose_frames = clean_pose_sequence(pose_frames=pose_frames)
+
+            raw_kf_timestamps = {
+                kf_name: pose_frames[idx].get("timestamp_ms", None)
+                for kf_name, idx in idx_map.items()
+                if isinstance(idx, int) and 0 <= idx < len(pose_frames) and isinstance(pose_frames[idx], dict)
+            }
+
+            for kf_name, raw_ts in raw_kf_timestamps.items():
+                if raw_ts is None or not isinstance(cleaned_pose_frames, list) or len(cleaned_pose_frames) == 0:
+                    continue
+
+                cleaned_idx = _find_nearest_timestamp_index(cleaned_pose_frames, raw_ts)
+                pf = cleaned_pose_frames[cleaned_idx]
+
                 if not isinstance(pf, dict):
                     continue
 
