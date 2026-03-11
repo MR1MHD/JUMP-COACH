@@ -20,7 +20,7 @@ import {
 
 registerGlobals();
 
-const API_BASE = "http://10.240.255.253:7999";
+const API_BASE = "http://10.240.255.187:7999";
 
 export function LiveStreaming() {
   const [facing, setFacing] = useState<"user" | "environment">("environment");
@@ -135,7 +135,7 @@ export function LiveStreaming() {
     try {
       console.log("Requesting local media stream...");
 
-      console.log("Beforeeee");
+      console.log("Before");
       const stream = await mediaDevices.getUserMedia({
         audio: false,
         video: {

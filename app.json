@@ -14,12 +14,16 @@
     "scheme": "jumpcoachapp",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.jumpcoachapp"
+      "icon": "./img/Jump.png",
+      "bundleIdentifier": "com.jumpcoachapp",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
-      "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
+      "icon": "./img/Jump.png",
+      "splash": {
+        "image": "./img/Jump.png"
       },
       "package": "com.jumpcoachapp"
     },
@@ -32,7 +36,7 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#ffffff",
-          "image": "./assets/splash-icon.png"
+          "image": "./img/Jump.png"
         }
       ]
     ],
