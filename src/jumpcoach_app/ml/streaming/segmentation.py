@@ -934,11 +934,11 @@ class ApexShotSegmenter:
         if not result.pose_landmarks:
             return None
 
-        landmarks = result.pose_landmarks.landmark
+        # landmarks = result.pose_landmarks.landmark
         pl = self.mp_pose.PoseLandmark
 
         def p(lm):
-            # l = landmarks[lm.value]
+            l = landmarks[lm.value]
             return np.array([l.x, l.y, l.z, l.visibility], dtype=float)
 
         return {
