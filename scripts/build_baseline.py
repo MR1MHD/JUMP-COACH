@@ -39,7 +39,9 @@ def run_baseline_mode(args, logger):
     config = {
         "fps": 30,
         "resize": True,
-        "confidence_threshold": 0.5
+        "confidence_threshold": 0.5,
+
+        "pre_roll_frames": 45,
     }
 
     # Runing the baseline pipeline here with try-catch

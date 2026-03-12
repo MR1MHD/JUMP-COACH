@@ -1,25 +1,28 @@
 """
 USER STORY / TASK MAPPING (User Story 1):
-- Assemble baseline model artifact and compute baseline quality score (quality scoring may be added later)
+- Assemble baseline model artifact and compute baseline quality score
 
 OVERVIEW:
-This module defines the baseline creation pipeline for User Story 1. It coordinates
-the processing stages that transform an uploaded optimal free-throw video into a
-baseline shooting form model.
+This module defines the baseline creation pipeline. It coordinates the
+processing stages that transform an uploaded optimal shooting form video
+into a baseline shooting form model.
 
-SCOPE:
-This module serves as an orchestration layer that brings together the video frame
-extraction logic (video/frames.py), pose inference logic (pose/mediapipe_pose.py),
-and feature extraction logic (features/angles.py) into a single, ordered workflow. 
-It assembles the final baseline model artifact and computes the baseline quality score
-based on the extracted features. It does not implement the underlying machine learning 
-or computer vision logic itself.
+PIPELINE:
+video file
+→ frame extraction
+→ shot segmentation (isolate first shot)
+→ pose inference (on shot frames only)
+→ keyframe detection (single-shot, apex-aligned)
+→ pose cleaning
+→ artifact assembly
+→ angle computation
+→ JSON output
+
+The key architectural decision: segmentation runs FIRST to isolate a
+single shot, then the rest of the pipeline processes only those frames.
+This is the same path that live shots take through shot_artifact.py,
+ensuring baseline and live artifacts are built with identical logic.
 """
-
-# 1. Import standard utilities:
-#    - typing helpers
-#    - dataclasses (optional)
-#    - path handling
 
 from __future__ import annotations
 
@@ -32,6 +35,10 @@ import datetime
 
 logger = logging.getLogger(__name__)
 
+
+# ----------------------------------------------------------------------
+# Schema helpers (unchanged)
+# ----------------------------------------------------------------------
 
 def _empty_landmark():
     return {"x": None, "y": None, "z": None, "visibility": None}
@@ -70,7 +77,6 @@ def _empty_keyframe():
 def _copy_selected_landmarks(src_landmarks: dict) -> dict:
     """
     Copy only the landmarks required by the baseline schema.
-    src_landmarks is expected to be a dict keyed by landmark name.
     """
     out = {
         "left_shoulder": _empty_landmark(),
@@ -146,6 +152,10 @@ def _find_nearest_timestamp_index(frames: List[Dict[str, Any]], target_timestamp
     return best_idx
 
 
+# ----------------------------------------------------------------------
+# Main pipeline
+# ----------------------------------------------------------------------
+
 def build_baseline(video_path, config):
 
     # Set-up logger
@@ -168,28 +178,15 @@ def build_baseline(video_path, config):
         logger.error(f"Video file not found: {video_file}")
         raise FileNotFoundError(f"Video file not found: {video_file}")
 
-    # Config values are currently not used by frames.py because it hardcodes
-    # FPS/resize via ffmpeg internally. Keeping these reads is harmless for now. :contentReference[oaicite:3]{index=3}
     confidence_threshold = float(config.get("confidence_threshold", 0.5))
 
     # ------------------------------------------------------------------
-    # Stage 1: Video → Frames (frames.py)
+    # Stage 1: Video → Frames
     # ------------------------------------------------------------------
-    try:
-        from jumpcoach_app.ml.video.frames import get_frames
-    except Exception as e:
-        logger.debug(f"failed to import get_frames(): {e}")
-        raise ImportError(
-            "Could not import get_frames from jumpcoach_ml.video.frames. "
-            "Make sure frames.py defines get_frames(video_path)."
-        ) from e
+    from jumpcoach_app.ml.video.frames import get_frames
 
-    frame_dict = get_frames(str(video_file), config)  # returns {timestamp: frame}
+    frame_dict = get_frames(str(video_file), config)
 
-    # Convert dict -> ordered list of frame records
-
-    # The frame_dict is sorted in get_frames()
-    # ordered_timestamps = sorted(frame_dict.keys())
     frames: List[Dict[str, Any]] = [
         {
             "timestamp_ms": int(tms),
@@ -198,44 +195,76 @@ def build_baseline(video_path, config):
         for tms in frame_dict
     ]
 
+    logger.info("Extracted %s frames from video.", len(frames))
+
     # ------------------------------------------------------------------
-    # Stage 2: Frames → Pose Landmarks (mediapipe_pose.py)
+    # Stage 2: Shot Segmentation → Isolate first shot
     # ------------------------------------------------------------------
-    # infer_pose_sequence should iterate frames in order. We now provide that order.
-    try:
-        from jumpcoach_app.ml.pose.mediapipe_pose import infer_pose_sequence
-    except Exception as e:
-        logger.debug(f"failed to import infer_pose_sequence(): {e}")
-        raise ImportError(
-            "Could not import infer_pose_sequence from jumpcoach_ml.pose.mediapipe_pose. "
-            "Make sure mediapipe_pose.py defines infer_pose_sequence(frames, confidence_threshold)."
-        ) from e
+    from jumpcoach_app.ml.streaming.session import PracticeSessionAnalyzer
+
+    session = PracticeSessionAnalyzer(config)
+
+    first_shot = None
+    for frame in frames:
+        completed_shot = session.add_frame(frame)
+        if completed_shot is not None:
+            first_shot = completed_shot
+            break
+
+    # If no shot was detected during streaming, finalize to catch
+    # any partial shot that was still in progress when frames ended.
+    if first_shot is None:
+        session.finalize_session()
+        if session.completed_shots:
+            first_shot = session.completed_shots[0]
+
+    if first_shot is None:
+        logger.warning(
+            "No shot detected in video by segmentation. "
+            "Falling back to using all frames."
+        )
+        shot_frames = frames
+    else:
+        shot_frames = first_shot["frames"]
+        logger.info(
+            "Segmentation isolated first shot: shot_id=%s frames=%s "
+            "start=%s end=%s",
+            first_shot.get("shot_id"),
+            len(shot_frames),
+            first_shot.get("start_timestamp_ms"),
+            first_shot.get("end_timestamp_ms"),
+        )
+
+    # ------------------------------------------------------------------
+    # Stage 3: Pose Inference (on shot frames only)
+    # ------------------------------------------------------------------
+    from jumpcoach_app.ml.pose.mediapipe_pose import infer_pose_sequence
 
     pose_frames = infer_pose_sequence(
-        frames=frames,
-        confidence_threshold=confidence_threshold
+        frames=shot_frames,
+        confidence_threshold=confidence_threshold,
     )
 
     # ------------------------------------------------------------------
-    # Stage 3: Pose Normalization & Stabilization (pose_cleaning.py)
+    # Stage 4: Keyframe Detection (single-shot, apex-aligned)
     # ------------------------------------------------------------------
-    try:
-        from jumpcoach_app.ml.preprocessing.pose_cleaning import clean_pose_sequence
-    except Exception as e:
-        logger.debug(f"failed to import clean_pose_sequence(): {e}")
-        raise ImportError(
-            "Could not import clean_pose_sequence from jumpcoach_ml.preprocessing.pose_cleaning. "
-            "Make sure pose_cleaning.py defines clean_pose_sequence(pose_frames)."
-        ) from e
+    from jumpcoach_app.ml.features.keyframe_detection import detect_keyframes
+
+    idx_map = detect_keyframes(pose_frames)
 
     # ------------------------------------------------------------------
-    # Stage 4: Feature Extraction (angles.py)
+    # Stage 5: Pose Cleaning
     # ------------------------------------------------------------------
+    from jumpcoach_app.ml.preprocessing.pose_cleaning import clean_pose_sequence
 
-    # Build the FINAL artifact schema (even if values are still None for now)
+    cleaned_pose_frames = clean_pose_sequence(pose_frames=pose_frames)
+
+    # ------------------------------------------------------------------
+    # Stage 6: Artifact Assembly
+    # ------------------------------------------------------------------
     artifact: Dict[str, Any] = {
         "metadata": {
-            "pipeline_version": "v1",
+            "pipeline_version": "v2",
             "video_filename": video_file.name,
             "created_unix_ts": int(time.time()),
             "runtime_sec": round(time.time() - start_ts, 4),
@@ -252,62 +281,50 @@ def build_baseline(video_path, config):
     }
 
     try:
-        from jumpcoach_app.ml.features.keyframe_detection import detect_keyframes
-    except Exception as e:
-        logger.debug(f"failed to import detect_keyframes(): {e}")
-        raise ImportError(
-            "Could not import detect_keyframes from jumpcoach_ml.features.keyframe_detection. "
-            "Make sure keyframe_detection.py defines detect_keyframes(cleaned_pose_frames)."
-        ) from e
+        raw_kf_timestamps = {
+            kf_name: pose_frames[idx].get("timestamp_ms", None)
+            for kf_name, idx in idx_map.items()
+            if isinstance(idx, int) and 0 <= idx < len(pose_frames)
+               and isinstance(pose_frames[idx], dict)
+        }
 
-    try:
-        if isinstance(pose_frames, list) and len(pose_frames) > 0:
-            idx_map = detect_keyframes(pose_frames, isolate_first_shot=True)
+        for kf_name, raw_ts in raw_kf_timestamps.items():
+            if raw_ts is None:
+                continue
+            if not isinstance(cleaned_pose_frames, list) or len(cleaned_pose_frames) == 0:
+                continue
 
-            cleaned_pose_frames = clean_pose_sequence(pose_frames=pose_frames)
+            cleaned_idx = _find_nearest_timestamp_index(cleaned_pose_frames, raw_ts)
+            pf = cleaned_pose_frames[cleaned_idx]
 
-            raw_kf_timestamps = {
-                kf_name: pose_frames[idx].get("timestamp_ms", None)
-                for kf_name, idx in idx_map.items()
-                if isinstance(idx, int) and 0 <= idx < len(pose_frames) and isinstance(pose_frames[idx], dict)
-            }
+            if not isinstance(pf, dict):
+                continue
 
-            for kf_name, raw_ts in raw_kf_timestamps.items():
-                if raw_ts is None or not isinstance(cleaned_pose_frames, list) or len(cleaned_pose_frames) == 0:
-                    continue
-
-                cleaned_idx = _find_nearest_timestamp_index(cleaned_pose_frames, raw_ts)
-                pf = cleaned_pose_frames[cleaned_idx]
-
-                if not isinstance(pf, dict):
-                    continue
-
-                ts = pf.get("timestamp_ms", None)
-                lms = pf.get("landmarks", None)
-
-                artifact["baseline"]["keyframes"][kf_name]["timestamp_ms"] = ts
-                artifact["baseline"]["keyframes"][kf_name]["landmarks"] = _copy_selected_landmarks(lms)
+            artifact["baseline"]["keyframes"][kf_name]["timestamp_ms"] = pf.get("timestamp_ms", None)
+            artifact["baseline"]["keyframes"][kf_name]["landmarks"] = _copy_selected_landmarks(
+                pf.get("landmarks", None)
+            )
     except Exception:
-        # Keep artifact in valid "all None" state if keyframe detection fails
-        pass
+        logger.exception("Error during keyframe → artifact mapping. Artifact may be incomplete.")
 
-    # Now compute angles using the artifact (angles.py expects baseline_json)
-    try:
-        from jumpcoach_app.ml.features.angles import compute_angle_features
-    except Exception as e:
-        logger.debug(f"failed to import compute_angle_features(): {e}")
-        raise ImportError(
-            "Could not import compute_angle_features from jumpcoach_ml.features.angles. "
-            "Make sure angles.py defines compute_angle_features(baseline_json)."
-        ) from e
+    # ------------------------------------------------------------------
+    # Stage 7: Angle Computation
+    # ------------------------------------------------------------------
+    from jumpcoach_app.ml.features.angles import compute_angle_features
 
     artifact = compute_angle_features(artifact)
 
-    # JSON sanitization
+    # ------------------------------------------------------------------
+    # Output
+    # ------------------------------------------------------------------
     artifact = _sanitize_for_json(artifact)
 
-    output_file = Path(f"./outputs/{video_name}.json")
+    output_dir = Path("./outputs")
+    output_dir.mkdir(parents=True, exist_ok=True)
+    output_file = output_dir / f"{video_name}.json"
+
     with open(output_file, "w") as f:
         json.dump(artifact, f, indent=2)
 
+    logger.info("Baseline artifact saved to: %s", output_file)
     return artifact

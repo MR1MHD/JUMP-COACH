@@ -79,15 +79,21 @@ def compute_angles_for_keyframes(keyframes):
   return keyframes
 
 
-def compute_angle_features(baseline_json):
+def compute_angle_features(artifact_json):
   """
-  calculate the angles_deg section in baseline.json
+  Calculate the angles_deg section for an artifact.
 
-  :param json: the json that has landmarks
+  Handles both baseline artifacts (key: 'baseline') and
+  shot artifacts (key: 'shot').
+
+  :param artifact_json: the artifact dict containing keyframes with landmarks
   """
-  data = baseline_json.get('baseline', {}).get('keyframes', {})
-  compute_angles_for_keyframes(data)
-  return baseline_json
+  # Try baseline key first, then shot key
+  container = artifact_json.get('baseline') or artifact_json.get('shot')
+  if isinstance(container, dict):
+    data = container.get('keyframes', {})
+    compute_angles_for_keyframes(data)
+  return artifact_json
 
 
 def calculate_angle(landmark_a, landmark_b, landmark_c):

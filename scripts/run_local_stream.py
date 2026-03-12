@@ -218,10 +218,58 @@ def main() -> None:
 
     config = {
         "fps": 30,
-        "resize": True,
         "confidence_threshold": 0.5,
-        "pre_roll_frames": 15,
-        "min_forced_shot_frames": 10,
+
+        # Visibility / smoothing
+        "segmentation_min_visibility": 0.30,
+        "ema_alpha": 0.35,
+        "side_history_window": 20,
+
+        # Velocity normalization
+        "dt_clamp_low": 0.75,
+        "dt_clamp_high": 1.25,
+
+        # Ascending detection
+        "ascend_wrist_vel_min": 0.15,
+        "ascend_elbow_vel_min": 2.0,
+        "ascend_elbow_angle_alt_min": 85.0,
+        "ascend_frames_required": 2,
+
+        # Apex (release) confirmation
+        "apex_settle_frames": 3,
+        "apex_wrist_above_shoulder_margin": -0.02,
+        "apex_elbow_angle_min": 80.0,
+        "apex_knee_angle_min": 90.0,
+        "apex_min_wrist_excursion": 0.03,
+        "ascent_stall_timeout_ms": 400,
+        "max_ascent_duration_ms": 3000,
+
+        # Start backfill
+        "start_backfill_ms": 200,
+        "history_buffer_size": 45,
+
+        # Reset gating
+        "require_reset_between_shots": True,
+        "reset_wrist_below_shoulder_margin": 0.01,
+        "reset_elbow_angle_max": 130.0,
+        "reset_frames_required": 3,
+
+        # Follow-through / end
+        "min_release_to_end_ms": 80,
+        "min_tracking_duration_for_apex_ms": 320,
+        "follow_frames_required": 2,
+        "wrist_peak_drop_tolerance": 0.006,
+        "elbow_peak_tolerance_deg": 2.0,
+        "knee_peak_tolerance_deg": 2.0,
+        "peak_settle_frames": 3,
+
+        # Safety timing
+        "cooldown_ms": 500,
+        "max_tracking_duration_ms": 1800,
+        "tracking_missing_pose_grace_ms": 250,
+        "ascending_missing_pose_grace_ms": 150,
+
+        "pre_roll_frames": 45,
     }
 
     try:

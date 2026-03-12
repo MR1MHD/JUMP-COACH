@@ -3,21 +3,25 @@ USER STORY / TASK MAPPING:
 - Compare a live shot artifact against a baseline artifact
 
 OVERVIEW:
-This module compares a shot artifact to a baseline artifact using the keyframes:
+This module compares a shot artifact to a baseline artifact at each keyframe:
 set_point, release_point, and follow_through.
 
-The main comparison targets are:
-- shooting-arm elbow flexion
-- knee flexion
-- shooting-hand wrist position
+Comparison targets:
+- Shooting-arm elbow flexion (degrees)
+- Knee flexion — both legs independently (degrees)
+- Shooting-hand wrist position relative to shoulder (normalized coords)
+- Foot orientation — both feet independently (degrees)
 
-The module determines the shooting side from the baseline artifact first, then
-uses that same side consistently for all comparisons.
+The shooting side is determined from the baseline artifact and used
+consistently across all comparisons.
 
-SCOPE:
-- Consumes already-built baseline and shot artifacts
-- Produces structured comparison output
-- Does not generate human-readable coaching feedback text
+Key design decisions:
+- Wrist position defaults to "relative" mode (relative to same-side
+  shoulder). This eliminates false deviations caused by the player
+  standing in a different spot in the frame between shots.
+- All angle comparisons produce absolute deltas in degrees so that
+  feedback can use fixed biomechanical thresholds rather than fragile
+  percentage-based ones.
 """
 
 from __future__ import annotations
@@ -33,14 +37,14 @@ def compare_artifacts(
     baseline_artifact: Dict[str, Any],
     shot_artifact: Dict[str, Any],
     *,
-    wrist_position_mode: str = "xy",
+    wrist_position_mode: str = "relative",
 ) -> Dict[str, Any]:
     """
     Compare a live shot artifact against a baseline artifact.
 
     wrist_position_mode:
-        "xy"       -> compare wrist x and y independently
-        "relative" -> compare wrist relative to same-side shoulder (dx, dy)
+        "relative" -> compare wrist relative to same-side shoulder (default)
+        "xy"       -> compare wrist x and y in absolute image coords
 
     Returns a structured comparison dictionary.
     """
@@ -48,11 +52,17 @@ def compare_artifacts(
     shot_keyframes = _get_keyframes_container(shot_artifact)
 
     shooting_side = _determine_shooting_side_from_artifact(baseline_artifact)
+    non_shooting_side = "left" if shooting_side == "right" else "right"
+
     elbow_angle_name = f"{shooting_side}_elbow_flexion"
+    shooting_knee_name = f"{shooting_side}_knee_flexion"
+    non_shooting_knee_name = f"{non_shooting_side}_knee_flexion"
+    shooting_foot_name = f"{shooting_side}_foot_orientation"
+    non_shooting_foot_name = f"{non_shooting_side}_foot_orientation"
 
     result: Dict[str, Any] = {
         "metadata": {
-            "comparison_version": "v1",
+            "comparison_version": "v2",
             "shooting_side": shooting_side,
             "wrist_position_mode": wrist_position_mode,
             "keyframes_compared": list(KEYFRAME_NAMES),
@@ -64,14 +74,20 @@ def compare_artifacts(
         },
         "summary": {
             "shooting_arm_elbow": _empty_metric_summary(),
-            "knees": _empty_metric_summary(),
+            "shooting_knee": _empty_metric_summary(),
+            "non_shooting_knee": _empty_metric_summary(),
             "shooting_wrist_position": _empty_metric_summary(),
+            "shooting_foot": _empty_metric_summary(),
+            "non_shooting_foot": _empty_metric_summary(),
         },
     }
 
     elbow_abs_deltas = []
-    knee_abs_deltas = []
+    shooting_knee_abs_deltas = []
+    non_shooting_knee_abs_deltas = []
     wrist_abs_deltas = []
+    shooting_foot_abs_deltas = []
+    non_shooting_foot_abs_deltas = []
 
     for keyframe_name in KEYFRAME_NAMES:
         baseline_kf = baseline_keyframes.get(keyframe_name, {})
@@ -86,16 +102,23 @@ def compare_artifacts(
         baseline_ts = baseline_kf.get("timestamp_ms") if isinstance(baseline_kf, dict) else None
         shot_ts = shot_kf.get("timestamp_ms") if isinstance(shot_kf, dict) else None
 
-        elbow_cmp = _compare_numeric_metric(
-            baseline_value=baseline_angles.get(elbow_angle_name),
-            shot_value=shot_angles.get(elbow_angle_name),
+        # ── Elbow ───────────────────────────────────────────────────
+        elbow_cmp = _compare_angle(
+            baseline_angles.get(elbow_angle_name),
+            shot_angles.get(elbow_angle_name),
         )
 
-        knees_cmp = _compare_knees(
-            baseline_angles=baseline_angles,
-            shot_angles=shot_angles,
+        # ── Knees (both independently) ──────────────────────────────
+        shooting_knee_cmp = _compare_angle(
+            baseline_angles.get(shooting_knee_name),
+            shot_angles.get(shooting_knee_name),
+        )
+        non_shooting_knee_cmp = _compare_angle(
+            baseline_angles.get(non_shooting_knee_name),
+            shot_angles.get(non_shooting_knee_name),
         )
 
+        # ── Wrist position (relative to shoulder by default) ────────
         wrist_cmp = _compare_shooting_wrist_position(
             baseline_landmarks=baseline_landmarks,
             shot_landmarks=shot_landmarks,
@@ -103,29 +126,53 @@ def compare_artifacts(
             mode=wrist_position_mode,
         )
 
+        # ── Foot orientation (both independently) ───────────────────
+        shooting_foot_cmp = _compare_angle(
+            baseline_angles.get(shooting_foot_name),
+            shot_angles.get(shooting_foot_name),
+        )
+        non_shooting_foot_cmp = _compare_angle(
+            baseline_angles.get(non_shooting_foot_name),
+            shot_angles.get(non_shooting_foot_name),
+        )
+
+        # ── Store per-keyframe results ──────────────────────────────
         result["comparison"][keyframe_name] = {
             "baseline_timestamp_ms": baseline_ts,
             "shot_timestamp_ms": shot_ts,
             "shooting_arm_elbow": elbow_cmp,
-            "knees": knees_cmp,
+            "shooting_knee": shooting_knee_cmp,
+            "non_shooting_knee": non_shooting_knee_cmp,
             "shooting_wrist_position": wrist_cmp,
+            "shooting_foot": shooting_foot_cmp,
+            "non_shooting_foot": non_shooting_foot_cmp,
         }
 
-        elbow_delta = elbow_cmp.get("delta")
-        if _is_number(elbow_delta):
-            elbow_abs_deltas.append(abs(float(elbow_delta)))
+        # ── Accumulate for summary ──────────────────────────────────
+        if _is_number(elbow_cmp.get("abs_delta")):
+            elbow_abs_deltas.append(float(elbow_cmp["abs_delta"]))
 
-        knees_mean_delta = knees_cmp.get("mean_delta")
-        if _is_number(knees_mean_delta):
-            knee_abs_deltas.append(abs(float(knees_mean_delta)))
+        if _is_number(shooting_knee_cmp.get("abs_delta")):
+            shooting_knee_abs_deltas.append(float(shooting_knee_cmp["abs_delta"]))
 
-        wrist_mag = wrist_cmp.get("distance")
-        if _is_number(wrist_mag):
-            wrist_abs_deltas.append(abs(float(wrist_mag)))
+        if _is_number(non_shooting_knee_cmp.get("abs_delta")):
+            non_shooting_knee_abs_deltas.append(float(non_shooting_knee_cmp["abs_delta"]))
+
+        if _is_number(wrist_cmp.get("distance")):
+            wrist_abs_deltas.append(float(wrist_cmp["distance"]))
+
+        if _is_number(shooting_foot_cmp.get("abs_delta")):
+            shooting_foot_abs_deltas.append(float(shooting_foot_cmp["abs_delta"]))
+
+        if _is_number(non_shooting_foot_cmp.get("abs_delta")):
+            non_shooting_foot_abs_deltas.append(float(non_shooting_foot_cmp["abs_delta"]))
 
     result["summary"]["shooting_arm_elbow"] = _build_metric_summary(elbow_abs_deltas)
-    result["summary"]["knees"] = _build_metric_summary(knee_abs_deltas)
+    result["summary"]["shooting_knee"] = _build_metric_summary(shooting_knee_abs_deltas)
+    result["summary"]["non_shooting_knee"] = _build_metric_summary(non_shooting_knee_abs_deltas)
     result["summary"]["shooting_wrist_position"] = _build_metric_summary(wrist_abs_deltas)
+    result["summary"]["shooting_foot"] = _build_metric_summary(shooting_foot_abs_deltas)
+    result["summary"]["non_shooting_foot"] = _build_metric_summary(non_shooting_foot_abs_deltas)
 
     return result
 
@@ -134,10 +181,14 @@ def compare_artifacts(
 # Comparison helpers
 # ----------------------------------------------------------------------
 
-def _compare_numeric_metric(
+def _compare_angle(
     baseline_value: Any,
     shot_value: Any,
 ) -> Dict[str, Optional[float]]:
+    """
+    Compare two angle values. Returns baseline, shot, delta (shot - baseline),
+    and abs_delta. All in degrees.
+    """
     baseline_num = _to_float_or_none(baseline_value)
     shot_num = _to_float_or_none(shot_value)
 
@@ -155,36 +206,6 @@ def _compare_numeric_metric(
         "shot": shot_num,
         "delta": delta,
         "abs_delta": abs(delta),
-    }
-
-
-def _compare_knees(
-    baseline_angles: Dict[str, Any],
-    shot_angles: Dict[str, Any],
-) -> Dict[str, Any]:
-    left_cmp = _compare_numeric_metric(
-        baseline_value=baseline_angles.get("left_knee_flexion"),
-        shot_value=shot_angles.get("left_knee_flexion"),
-    )
-    right_cmp = _compare_numeric_metric(
-        baseline_value=baseline_angles.get("right_knee_flexion"),
-        shot_value=shot_angles.get("right_knee_flexion"),
-    )
-
-    deltas = []
-    if _is_number(left_cmp.get("delta")):
-        deltas.append(float(left_cmp["delta"]))
-    if _is_number(right_cmp.get("delta")):
-        deltas.append(float(right_cmp["delta"]))
-
-    mean_delta = sum(deltas) / len(deltas) if deltas else None
-    mean_abs_delta = sum(abs(d) for d in deltas) / len(deltas) if deltas else None
-
-    return {
-        "left": left_cmp,
-        "right": right_cmp,
-        "mean_delta": mean_delta,
-        "mean_abs_delta": mean_abs_delta,
     }
 
 
@@ -239,6 +260,7 @@ def _compare_shooting_wrist_position(
             "distance": math.sqrt(delta_dx ** 2 + delta_dy ** 2),
         }
 
+    # Absolute xy mode
     bx = _to_float_or_none(baseline_wrist.get("x"))
     by = _to_float_or_none(baseline_wrist.get("y"))
     sx = _to_float_or_none(shot_wrist.get("x"))
@@ -327,35 +349,27 @@ def _empty_keyframe_comparison() -> Dict[str, Any]:
     return {
         "baseline_timestamp_ms": None,
         "shot_timestamp_ms": None,
-        "shooting_arm_elbow": {
-            "baseline": None,
-            "shot": None,
-            "delta": None,
-            "abs_delta": None,
-        },
-        "knees": {
-            "left": {
-                "baseline": None,
-                "shot": None,
-                "delta": None,
-                "abs_delta": None,
-            },
-            "right": {
-                "baseline": None,
-                "shot": None,
-                "delta": None,
-                "abs_delta": None,
-            },
-            "mean_delta": None,
-            "mean_abs_delta": None,
-        },
+        "shooting_arm_elbow": _empty_angle_comparison(),
+        "shooting_knee": _empty_angle_comparison(),
+        "non_shooting_knee": _empty_angle_comparison(),
         "shooting_wrist_position": {
-            "mode": "xy",
-            "baseline": {"x": None, "y": None},
-            "shot": {"x": None, "y": None},
-            "delta": {"x": None, "y": None},
+            "mode": "relative",
+            "baseline": {"dx": None, "dy": None},
+            "shot": {"dx": None, "dy": None},
+            "delta": {"dx": None, "dy": None},
             "distance": None,
         },
+        "shooting_foot": _empty_angle_comparison(),
+        "non_shooting_foot": _empty_angle_comparison(),
+    }
+
+
+def _empty_angle_comparison() -> Dict[str, Optional[float]]:
+    return {
+        "baseline": None,
+        "shot": None,
+        "delta": None,
+        "abs_delta": None,
     }
 
 

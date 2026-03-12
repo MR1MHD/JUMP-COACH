@@ -40,34 +40,69 @@ def configure_logging(log_level: str) -> logging.Logger:
 
 def build_test_config(args: argparse.Namespace) -> dict:
     """
-    Build a config dictionary shared by the emulator and session analyzer.
+    Build a config dictionary for the v3 apex-anchored segmenter.
     """
     return {
-        # Existing/general video config
+        # General video config
         "fps": 30,
-        "resize": True,
         "confidence_threshold": 0.5,
 
-        # Session config
-        "pre_roll_frames": args.pre_roll_frames,
-        "min_forced_shot_frames": args.min_forced_shot_frames,
+        # Visibility / smoothing
+        "segmentation_min_visibility": 0.30,
+        "ema_alpha": 0.35,
+        "side_history_window": 20,
 
-        # Segmentation config
-        "start_motion_threshold": args.start_motion_threshold,
-        "active_motion_threshold": args.active_motion_threshold,
-        "stillness_threshold": args.stillness_threshold,
-        "start_consecutive_frames": args.start_consecutive_frames,
-        "still_consecutive_frames": args.still_consecutive_frames,
-        "min_shot_duration_ms": args.min_shot_duration_ms,
-        "max_shot_duration_ms": args.max_shot_duration_ms,
-        "post_motion_hold_ms": args.post_motion_hold_ms,
-        "downsample_stride": args.downsample_stride,
+        # Velocity normalization (local vs WebRTC consistency)
+        "dt_clamp_low": 0.75,
+        "dt_clamp_high": 1.25,
+
+        # Ascending detection
+        "ascend_wrist_vel_min": 0.15,
+        "ascend_elbow_vel_min": 2.0,
+        "ascend_elbow_angle_alt_min": 85.0,
+        "ascend_frames_required": 2,
+
+        # Apex (release) confirmation
+        "apex_settle_frames": 3,
+        "apex_wrist_above_shoulder_margin": -0.02,
+        "apex_elbow_angle_min": 80.0,
+        "apex_knee_angle_min": 90.0,
+        "apex_min_wrist_excursion": 0.03,
+        "ascent_stall_timeout_ms": 400,
+        "max_ascent_duration_ms": 3000,
+
+        # Start backfill
+        "start_backfill_ms": 200,
+        "history_buffer_size": 45,
+
+        # Reset gating
+        "require_reset_between_shots": True,
+        "reset_wrist_below_shoulder_margin": 0.01,
+        "reset_elbow_angle_max": 130.0,
+        "reset_frames_required": 3,
+
+        # Follow-through / end
+        "min_release_to_end_ms": 80,
+        "min_tracking_duration_for_apex_ms": 320,
+        "follow_frames_required": 2,
+        "wrist_peak_drop_tolerance": 0.006,
+        "elbow_peak_tolerance_deg": 2.0,
+        "knee_peak_tolerance_deg": 2.0,
+        "peak_settle_frames": 3,
+
+        # Safety timing
+        "cooldown_ms": 500,
+        "max_tracking_duration_ms": 1800,
+        "tracking_missing_pose_grace_ms": 250,
+        "ascending_missing_pose_grace_ms": 150,
+
+        "pre_roll_frames": 45,
     }
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Test local shot segmentation using a known video."
+        description="Test local shot segmentation (v3 apex-anchored) using a known video."
     )
 
     parser.add_argument("video_path", help="Path to the local test video")
@@ -94,17 +129,6 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--pre-roll-frames", type=int, default=15)
     parser.add_argument("--min-forced-shot-frames", type=int, default=10)
 
-    # Segmentation settings
-    parser.add_argument("--start-motion-threshold", type=float, default=8.0)
-    parser.add_argument("--active-motion-threshold", type=float, default=6.0)
-    parser.add_argument("--stillness-threshold", type=float, default=2.5)
-    parser.add_argument("--start-consecutive-frames", type=int, default=3)
-    parser.add_argument("--still-consecutive-frames", type=int, default=8)
-    parser.add_argument("--min-shot-duration-ms", type=int, default=600)
-    parser.add_argument("--max-shot-duration-ms", type=int, default=4000)
-    parser.add_argument("--post-motion-hold-ms", type=int, default=350)
-    parser.add_argument("--downsample-stride", type=int, default=8)
-
     return parser.parse_args()
 
 
@@ -125,23 +149,27 @@ def log_shot_details(logger: logging.Logger, shot: dict) -> None:
 
     logger.info("------------------------------------------------------------")
     logger.info("SHOT DETECTED")
-    logger.info("shot_id               : %s", shot_id)
-    logger.info("start_timestamp_ms    : %s", start_ts)
-    logger.info("end_timestamp_ms      : %s", end_ts)
-    logger.info("duration_ms           : %s", duration_ms)
-    logger.info("frame_count           : %s", len(frames))
-    logger.info("forced_completion     : %s", forced)
-    logger.info("segmenter_reason      : %s", debug.get("reason"))
-    logger.info("segmenter_state       : %s", debug.get("state"))
-    logger.info("motion_score          : %s", debug.get("motion_score"))
-    logger.info("shot_start_ts_debug   : %s", debug.get("shot_start_timestamp_ms"))
-    logger.info("last_active_motion_ts : %s", debug.get("last_active_motion_timestamp_ms"))
+    logger.info("  shot_id               : %s", shot_id)
+    logger.info("  start_timestamp_ms    : %s", start_ts)
+    logger.info("  end_timestamp_ms      : %s", end_ts)
+    logger.info("  duration_ms           : %s", duration_ms)
+    logger.info("  frame_count           : %s", len(frames))
+    logger.info("  forced_completion     : %s", forced)
+    logger.info("  segmenter_reason      : %s", debug.get("reason"))
+    logger.info("  segmenter_state       : %s", debug.get("state"))
+    logger.info("  shot_start_ts         : %s", debug.get("shot_start_timestamp_ms"))
+    logger.info("  release_ts            : %s", debug.get("release_timestamp_ms"))
+    logger.info("  shot_end_ts           : %s", debug.get("shot_end_timestamp_ms"))
+    logger.info("  shooting_side         : %s", debug.get("shooting_side"))
+    logger.info("  elbow_angle           : %s", debug.get("elbow_angle"))
+    logger.info("  knee_angle            : %s", debug.get("knee_angle"))
+    logger.info("  wrist_above_shoulder  : %s", debug.get("wrist_above_shoulder"))
 
     if frames:
         first_frame_ts = frames[0].get("timestamp_ms")
         last_frame_ts = frames[-1].get("timestamp_ms")
-        logger.info("first_buffered_frame_ts: %s", first_frame_ts)
-        logger.info("last_buffered_frame_ts : %s", last_frame_ts)
+        logger.info("  first_buffered_frame  : %s", first_frame_ts)
+        logger.info("  last_buffered_frame   : %s", last_frame_ts)
 
     logger.info("------------------------------------------------------------")
 

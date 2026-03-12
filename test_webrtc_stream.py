@@ -11,7 +11,7 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("webrtc-test")
 
 # FastAPI default url for JumpCoach ML Backend
-API_URL = "http://10.240.255.253:7999/api/v1/offer"
+API_URL = "http://10.240.255.187:7999/api/v1/offer"
 
 async def run(pc, player):
     # Playback termination event
