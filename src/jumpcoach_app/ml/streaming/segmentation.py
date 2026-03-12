@@ -293,11 +293,11 @@ class ApexShotSegmenter:
         knee_angle = self.smoothed["knee_angle"]
         wrist_y = self.smoothed["wrist_y"]
         shoulder_y = self.smoothed["shoulder_y"]
-        hip_y = self.smoothed["hip_y"]
+        # hip_y = self.smoothed["hip_y"]
         # head_y = self.smoothed["head_y"]
 
         elbow_vel = velocities["elbow_angle"]
-        knee_vel = velocities["knee_angle"]
+        # knee_vel = velocities["knee_angle"]
         wrist_vel_up = -velocities["wrist_y"]  # positive = upward
 
         wrist_minus_shoulder = shoulder_y - wrist_y  # positive = wrist above shoulder
@@ -938,7 +938,7 @@ class ApexShotSegmenter:
         pl = self.mp_pose.PoseLandmark
 
         def p(lm):
-            l = landmarks[lm.value]
+            # l = landmarks[lm.value]
             return np.array([l.x, l.y, l.z, l.visibility], dtype=float)
 
         return {
