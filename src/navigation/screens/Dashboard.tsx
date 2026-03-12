@@ -12,9 +12,9 @@ import { useNavigation } from "@react-navigation/native";
 import * as ImagePicker from "expo-image-picker";
 import { signOut } from "firebase/auth";
 import { useState } from "react";
-import { auth, db, storage } from "../../../firebaseConfig";
-import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
-import { collection, addDoc, serverTimestamp } from "firebase/firestore";
+import { auth } from "../../../firebaseConfig";
+//import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
+//import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 
 export function Dashboard() {
   const navigate = useNavigation();
@@ -48,37 +48,37 @@ export function Dashboard() {
    * Date: February 2026
    */
   const uploadVideo = async (uriVid: string) => {
-    const user = auth.currentUser;
-    if (!user) return alert("You must be logged in!");
+    // const user = auth.currentUser;
+    // if (!user) return alert("You must be logged in!");
 
     setLoading(true); // Start loading animation
 
     try {
-      const response = await fetch(uriVid);
-      const blob = await response.blob();
+      // const response = await fetch(uriVid);
+      // const blob = await response.blob();
 
-      const filename = `videos/${user.uid}/${Date.now()}.mp4`;
-      const storageRef = ref(storage, filename);
-      const uploadTask = await uploadBytesResumable(storageRef, blob);
+      // const filename = `videos/${user.uid}/${Date.now()}.mp4`;
+      // const storageRef = ref(storage, filename);
+      // const uploadTask = await uploadBytesResumable(storageRef, blob);
 
-      const downloadURL = await getDownloadURL(uploadTask.ref);
+      // const downloadURL = await getDownloadURL(uploadTask.ref);
 
-      await addDoc(collection(db, "uploads"), {
-        userId: user.uid,
-        videoUrl: downloadURL,
-        createdAt: serverTimestamp(),
-        type: "form_check",
-      });
+      // await addDoc(collection(db, "uploads"), {
+      //   userId: user.uid,
+      //   videoUrl: downloadURL,
+      //   createdAt: serverTimestamp(),
+      //   type: "form_check",
+      // });
 
       const formdata = new FormData();
       formdata.append("file", {
         uri: uriVid,
-        name: filename, // or parse from uriVid
+        name: `upload_${Date.now()}.mp4`, // or parse from uriVid
         type: "video/mp4",
       } as any);
 
       const res = await fetch(
-        "http://10.240.255.187:7999/api/v1/build_baseline",
+        "http://10.144.113.229:7999/api/v1/build_baseline",
         {
           method: "POST",
           body: formdata,

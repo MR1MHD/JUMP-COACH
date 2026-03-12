@@ -20,7 +20,7 @@ import {
 
 registerGlobals();
 
-const API_BASE = "http://10.240.255.187:7999";
+const API_BASE = "http://10.144.113.229:7999";
 
 export function LiveStreaming() {
   const [facing, setFacing] = useState<"user" | "environment">("environment");
@@ -141,6 +141,8 @@ export function LiveStreaming() {
         video: {
           frameRate: 30,
           facingMode: facing,
+          width: 720,
+          height: 1280
         },
       });
 
