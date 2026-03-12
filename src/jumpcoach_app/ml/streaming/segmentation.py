@@ -934,7 +934,7 @@ class ApexShotSegmenter:
         if not result.pose_landmarks:
             return None
 
-        # landmarks = result.pose_landmarks.landmark
+        landmarks = result.pose_landmarks.landmark
         pl = self.mp_pose.PoseLandmark
 
         def p(lm):
