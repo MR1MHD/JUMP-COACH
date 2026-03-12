@@ -294,7 +294,7 @@ class ApexShotSegmenter:
         wrist_y = self.smoothed["wrist_y"]
         shoulder_y = self.smoothed["shoulder_y"]
         hip_y = self.smoothed["hip_y"]
-        head_y = self.smoothed["head_y"]
+        # head_y = self.smoothed["head_y"]
 
         elbow_vel = velocities["elbow_angle"]
         knee_vel = velocities["knee_angle"]
