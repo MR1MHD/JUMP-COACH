@@ -37,6 +37,7 @@ export function ResetPassword() {
     } finally {
       setLoading(true);
       setTimeout(() => setLoading(false), 2000);
+      navigation.goBack();
     }
   };
 
