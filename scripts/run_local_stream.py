@@ -27,16 +27,18 @@ from pathlib import Path
 from typing import Any, Dict, List
 import datetime
 
-# Add parent directory to path so Python can find src module
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-SRC_PATH = PROJECT_ROOT / "src"
-sys.path.insert(0, str(SRC_PATH))
-
 from jumpcoach_app.ml.streaming.local_emulator import LocalVideoStreamEmulator
 from jumpcoach_app.ml.streaming.session import PracticeSessionAnalyzer
 from jumpcoach_app.ml.pipeline.shot_artifact import build_shot_artifact
 from jumpcoach_app.ml.comparison.compare import compare_artifacts
 from jumpcoach_app.ml.reporting.feedback import generate_feedback
+
+# Add parent directory to path so Python can find src module
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+SRC_PATH = PROJECT_ROOT / "src"
+sys.path.insert(0, str(SRC_PATH))
+
+
 
 
 logger = logging.getLogger(__name__)
