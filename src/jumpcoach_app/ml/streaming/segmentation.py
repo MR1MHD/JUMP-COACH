@@ -938,8 +938,8 @@ class ApexShotSegmenter:
         pl = self.mp_pose.PoseLandmark
 
         def p(lm):
-            l = landmarks[lm.value]
-            return np.array([l.x, l.y, l.z, l.visibility], dtype=float)
+            lm_point = landmarks[lm.value]
+            return np.array([lm_point.x, lm_point.y, lm_point.z, lm_point.visibility], dtype=float)
 
         return {
             "left_shoulder": p(pl.LEFT_SHOULDER),
