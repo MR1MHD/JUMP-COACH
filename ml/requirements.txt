@@ -8,3 +8,4 @@ uvicorn
 mediapipe==0.10.14
 python-multipart
 aiortc
+aiohttp

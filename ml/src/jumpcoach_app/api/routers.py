@@ -1,61 +1,140 @@
+"""
+API routes for baseline creation and management.
+"""
 
+import json
+import logging
 import shutil
 from pathlib import Path
-from fastapi import APIRouter, UploadFile, File, HTTPException
+# from typing import Any, Dict, Optional
+
+from fastapi import APIRouter, File, HTTPException, UploadFile
+
 from jumpcoach_app.ml.pipeline.baseline import build_baseline
-import logging
+from jumpcoach_app.ml.pipeline.baseline_manager import (
+    active_baseline,
+    _is_valid_baseline_artifact,
+    resolve_active_baseline_artifact,
+)
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
-#all address should included "/api/v1" prefix
-#like health, it's address is http://127.0.0.1:7999/api/v1/health
+
+
+# ── Endpoints ───────────────────────────────────────────────────────
+
 @router.get("/health")
 def healthcheck():
-    """
-    Simple healthcheck endpoint.
-    """
-    return {"status": "True"} 
+    """Simple healthcheck endpoint."""
+    return {"status": "True"}
+
 
 @router.post("/build_baseline")
 async def process_video(file: UploadFile = File(...)):
     """
-    Receive video from the frontend and pass it to build_baseline.
+    Receive a video from the frontend, run the baseline creation pipeline,
+    and store the result as the active baseline for live comparison.
     """
-    if not file.filename.lower().endswith(('.mp4', '.avi', '.mov', '.mkv')):
+    if not file.filename.lower().endswith((".mp4", ".avi", ".mov", ".mkv")):
         raise HTTPException(status_code=400, detail="Invalid video file format")
 
+    temp_video_path = None
+
     try:
-        # Define the target directory relative to the project root
         project_root = Path(__file__).resolve().parent.parent.parent.parent
         target_dir = project_root / "testVideo" / "temp"
         target_dir.mkdir(parents=True, exist_ok=True)
-        
-        # Define the full path for the uploaded video
+
         temp_video_path = target_dir / file.filename
 
-        # Save the uploaded file to the target directory
         with open(temp_video_path, "wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
-            
-        config = {
-            "fps": 30,
-            "resize": True,
-            "confidence_threshold": 0.5
+
+        baseline_model = build_baseline(str(temp_video_path))
+
+        # Store as the active baseline for streaming sessions
+        active_baseline["artifact"] = baseline_model
+        active_baseline["source"] = file.filename
+
+        logger.info(
+            "Baseline created and set as active. source=%s",
+            file.filename,
+        )
+
+        return {
+            "message": "Baseline created successfully",
+            "baseline_model": baseline_model,
+            "active_baseline_source": file.filename,
         }
-        
-        baseline_model = build_baseline(str(temp_video_path), config)
-        
-        logger.info("Success, Baseline model saved to: outputs")
-        
-        #os.remove(temp_video_path)
-        
-        return {"message": "Video processed successfully", "baseline_model": baseline_model}
-        
+
     except Exception as e:
-        
-        #if 'temp_video_path' in locals() and os.path.exists(temp_video_path):
-        #    os.remove(temp_video_path)
-        logger.debug(f"{e}")
-        
+        logger.exception("Error during baseline creation")
         raise HTTPException(status_code=500, detail=str(e))
+
+    finally:
+        if temp_video_path is not None and temp_video_path.exists():
+            try:
+                temp_video_path.unlink()
+            except Exception:
+                pass
+
+
+@router.post("/load_baseline")
+async def load_baseline(file: UploadFile = File(...)):
+    """
+    Load a previously created baseline JSON artifact and set it as
+    the active baseline for live comparison.
+    """
+    if not file.filename.lower().endswith(".json"):
+        raise HTTPException(status_code=400, detail="Expected a .json file")
+
+    try:
+        content = await file.read()
+        artifact = json.loads(content)
+
+        if not _is_valid_baseline_artifact(artifact):
+            raise HTTPException(
+                status_code=400,
+                detail="JSON does not contain a valid baseline artifact.",
+            )
+
+        active_baseline["artifact"] = artifact
+        active_baseline["source"] = file.filename
+
+        logger.info(
+            "Baseline loaded from JSON and set as active. source=%s",
+            file.filename,
+        )
+
+        return {
+            "message": "Baseline loaded successfully",
+            "active_baseline_source": file.filename,
+        }
+
+    except json.JSONDecodeError:
+        raise HTTPException(status_code=400, detail="Could not parse JSON file")
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.exception("Error loading baseline")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/active_baseline")
+def get_active_baseline():
+    """
+    Check whether an active baseline is loaded and return its metadata.
+    Auto-load from outputs/ if available.
+    """
+    artifact = resolve_active_baseline_artifact()
+    if artifact is None:
+        return {
+            "active": False,
+            "source": None,
+        }
+
+    return {
+        "active": True,
+        "source": active_baseline["source"],
+    }
