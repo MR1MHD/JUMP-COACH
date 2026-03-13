@@ -138,10 +138,16 @@ def _extract_frame_time_ms(frame) -> Optional[float]:
 
 
 def _get_pipeline_config() -> Dict[str, Any]:
-    """Import and return the shared pipeline config from routers."""
-    from jumpcoach_app.api.routers import PIPELINE_CONFIG
+    """Load and return the shared pipeline config from pipeline_config.json."""
+    import pathlib
+    import json
 
-    return dict(PIPELINE_CONFIG)
+    project_root = pathlib.Path(__file__).resolve().parent.parent.parent.parent
+    config_path = project_root / "jumpcoach_app" / "pipeline_config.json"
+    if not config_path.exists():
+         return {}
+    with open(config_path, "r", encoding="utf-8") as f:
+         return json.load(f)
 
 
 def _get_active_baseline() -> Optional[Dict[str, Any]]:

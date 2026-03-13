@@ -49,7 +49,6 @@ def get_frames(video_path, config):
             "-r", target_fps,
             "-vf", "scale=640:-2",
             str(normalized_path),
-            "-loglevel", "quiet",
             "-y",
         ]
 
@@ -57,8 +56,8 @@ def get_frames(video_path, config):
 
         if result.returncode != 0:
             # keep same logger message shape as your original code
-            logger.error(f"ffmpeg error{result.stderr}")
-            raise RuntimeError("ffmpeg failed")
+            logger.error(f"ffmpeg error: {result.stderr}")
+            raise RuntimeError(f"ffmpeg failed: {result.stderr}")
 
     except Exception as e:
         # keep same logger message shape as your original code

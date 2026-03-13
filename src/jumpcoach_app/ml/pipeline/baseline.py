@@ -156,7 +156,16 @@ def _find_nearest_timestamp_index(frames: List[Dict[str, Any]], target_timestamp
 # Main pipeline
 # ----------------------------------------------------------------------
 
-def build_baseline(video_path, config):
+def build_baseline(video_path, config=None):
+    if config is None:
+        project_root = Path(__file__).resolve().parent.parent.parent.parent
+        config_path = project_root / "jumpcoach_app" / "pipeline_config.json"
+        if not config_path.exists():
+            logger.warning("pipeline_config.json not found, using empty config.")
+            config = {}
+        else:
+            with open(config_path, "r", encoding="utf-8") as f:
+                config = json.load(f)
 
     # Set-up logger
     log_filename = f"run_{datetime.datetime.now().strftime('%Y%m%d_%H_%M_%S')}.log"
