@@ -1,13 +1,20 @@
 import { Text } from "@react-navigation/elements";
-import { StyleSheet, View, TouchableOpacity, Image } from "react-native";
+// Added ActivityIndicator for the loading animation
+import {
+  StyleSheet,
+  View,
+  TouchableOpacity,
+  Image,
+  ActivityIndicator,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import * as ImagePicker from "expo-image-picker";
 import { signOut } from "firebase/auth";
 import { useState } from "react";
-import { auth, db, storage } from "../../../firebaseConfig";
-import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
-import { collection, addDoc, serverTimestamp } from "firebase/firestore";
+import { auth } from "../../../firebaseConfig";
+//import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
+//import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 
 export function Dashboard() {
   const navigate = useNavigation();
@@ -41,49 +48,51 @@ export function Dashboard() {
    * Date: February 2026
    */
   const uploadVideo = async (uriVid: string) => {
-    const user = auth.currentUser;
-    if (!user) return alert("You must be logged in!");
+    // const user = auth.currentUser;
+    // if (!user) return alert("You must be logged in!");
+
+    setLoading(true); // Start loading animation
 
     try {
-      const response = await fetch(uriVid);
-      const blob = await response.blob();
+      // const response = await fetch(uriVid);
+      // const blob = await response.blob();
 
-      const filename = `videos/${user.uid}/${Date.now()}.mp4`;
-      const storageRef = ref(storage, filename);
-      const uploadTask = await uploadBytesResumable(storageRef, blob);
+      // const filename = `videos/${user.uid}/${Date.now()}.mp4`;
+      // const storageRef = ref(storage, filename);
+      // const uploadTask = await uploadBytesResumable(storageRef, blob);
 
-      const downloadURL = await getDownloadURL(uploadTask.ref);
+      // const downloadURL = await getDownloadURL(uploadTask.ref);
 
-      await addDoc(collection(db, "uploads"), {
-        userId: user.uid,
-        videoUrl: downloadURL,
-        createdAt: serverTimestamp(),
-        type: "form_check",
-      });
+      // await addDoc(collection(db, "uploads"), {
+      //   userId: user.uid,
+      //   videoUrl: downloadURL,
+      //   createdAt: serverTimestamp(),
+      //   type: "form_check",
+      // });
 
       const formdata = new FormData();
       formdata.append("file", {
         uri: uriVid,
-        name: filename, // or parse from uriVid
-        type: "video/MOV",
+        name: `upload_${Date.now()}.mp4`, // or parse from uriVid
+        type: "video/mp4",
       } as any);
 
       const res = await fetch(
-        "http://10.144.107.133:7999/api/v1/build_baseline",
+        "http://10.144.113.229:7999/api/v1/build_baseline",
         {
           method: "POST",
           body: formdata,
-          // DO NOT set Content-Type manually in React Native
         },
       );
       const data = await res.json();
       console.log("Backend response:", data);
 
-      
       alert("Upload Successful!");
     } catch (error) {
       console.error(error);
       alert("Upload failed");
+    } finally {
+      setLoading(false); // Stop loading animation regardless of result
     }
   };
 
@@ -104,18 +113,28 @@ export function Dashboard() {
       <Text style={styles.title}>Dashboard</Text>
 
       <TouchableOpacity
-        style={styles.primaryButton}
+        style={[styles.primaryButton, loading && styles.disabledButton]}
         onPress={() => navigate.navigate("BestFormVideoUpload")}
+        disabled={loading}
       >
         <Text style={styles.primaryButtonText}>Start New Live Session</Text>
       </TouchableOpacity>
 
       <View style={styles.spacerMd} />
 
-      <TouchableOpacity style={styles.primaryButton} onPress={pickVideo}>
-        <Text style={styles.primaryButtonText}>
-          Upload Best Shooting Form Video
-        </Text>
+      {/* Upload button with conditional Loading Animation */}
+      <TouchableOpacity
+        style={[styles.primaryButton, loading && styles.disabledButton]}
+        onPress={pickVideo}
+        disabled={loading}
+      >
+        {loading ? (
+          <ActivityIndicator color={COLORS.white} />
+        ) : (
+          <Text style={styles.primaryButtonText}>
+            Upload Best Shooting Form Video
+          </Text>
+        )}
       </TouchableOpacity>
 
       <View style={styles.spacerLg} />
@@ -187,7 +206,7 @@ const styles = StyleSheet.create({
   },
 
   username: {
-    fontSize: 18,
+    fontSize: 13,
     fontWeight: "700",
   },
 
@@ -204,12 +223,19 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     borderRadius: 10,
     alignItems: "center",
+    justifyContent: "center", // Ensures spinner stays centered
+    minHeight: 55, // Prevents height jump when switching to spinner
   },
 
   primaryButtonText: {
     color: COLORS.white,
     fontSize: 16,
     fontWeight: "600",
+  },
+
+  // Style to visually indicate the button is inactive
+  disabledButton: {
+    opacity: 0.7,
   },
 
   /* Spacing utilities */

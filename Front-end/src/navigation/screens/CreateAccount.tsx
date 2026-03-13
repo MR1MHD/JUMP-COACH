@@ -184,7 +184,7 @@ export function CreateAccount() {
     try {
       await createUserWithEmailAndPassword(auth, email, password);
     } catch (error: any) {
-      Alert.alert("Login Failed", error.message);
+      Alert.alert("Account Creation Failed", error.message);
     } finally {
       setLoading(true);
       setTimeout(() => setLoading(false), 2000);

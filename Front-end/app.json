@@ -3,7 +3,7 @@
     "name": "JumpCoachApp",
     "slug": "JumpCoachApp",
     "version": "1.0.0",
-    "orientation": "default",
+    "orientation": "portrait",
     "icon": "./img/Jump.png",
     "userInterfaceStyle": "automatic",
     "splash": {
@@ -11,16 +11,19 @@
       "resizeMode": "contain",
       "backgroundColor": "#ffffff"
     },
-    "newArchEnabled": true,
     "scheme": "jumpcoachapp",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.jumpcoachapp"
+      "icon": "./img/Jump.png",
+      "bundleIdentifier": "com.jumpcoachapp",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
-      "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
+      "icon": "./img/Jump.png",
+      "splash": {
+        "image": "./img/Jump.png"
       },
       "package": "com.jumpcoachapp"
     },
@@ -33,9 +36,14 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#ffffff",
-          "image": "./assets/splash-icon.png"
+          "image": "./img/Jump.png"
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "127eb720-d061-428e-a77b-f70ed60a2d81"
+      }
+    }
   }
 }
