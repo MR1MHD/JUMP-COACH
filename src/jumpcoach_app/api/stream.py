@@ -145,8 +145,8 @@ def _get_pipeline_config() -> Dict[str, Any]:
 
 
 def _get_active_baseline() -> Optional[Dict[str, Any]]:
-    """Import and return the active baseline artifact from routers."""
-    from jumpcoach_app.api.routers import resolve_active_baseline_artifact
+    """Import and return the active baseline artifact from baseline_manager."""
+    from jumpcoach_app.ml.pipeline.baseline_manager import resolve_active_baseline_artifact
 
     return resolve_active_baseline_artifact()
 

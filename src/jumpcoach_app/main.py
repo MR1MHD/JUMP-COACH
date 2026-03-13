@@ -7,6 +7,7 @@ from fastapi import FastAPI
 
 from jumpcoach_app.api import routers
 from jumpcoach_app.api import stream
+from jumpcoach_app.ml.pipeline import baseline_manager
 
 
 def setup_feedback_logger() -> None:
@@ -52,7 +53,7 @@ app.include_router(stream.router, prefix="/api/v1")
 
 @app.on_event("startup")
 def startup_event():
-    if routers.try_load_latest_output_baseline():
+    if baseline_manager.try_load_latest_output_baseline():
         logger.info(
             "Startup baseline ready. source=%s",
             routers.active_baseline["source"],

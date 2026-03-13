@@ -11,91 +11,14 @@ from typing import Any, Dict, Optional
 from fastapi import APIRouter, File, HTTPException, UploadFile
 
 from jumpcoach_app.ml.pipeline.baseline import build_baseline
+from jumpcoach_app.ml.pipeline.baseline_manager import (
+    active_baseline,
+    _is_valid_baseline_artifact,
+    resolve_active_baseline_artifact,
+)
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
-
-# ── Shared baseline store ───────────────────────────────────────────
-# The most recently created or loaded baseline artifact is stored here
-# so that stream.py can access it for live comparison.
-# In a multi-user production system this would be per-session storage,
-# but for single-user testing/development this is sufficient.
-active_baseline = {
-    "artifact": None,
-    "source": None,
-}
-
-
-def _is_valid_baseline_artifact(artifact: Any) -> bool:
-    if not isinstance(artifact, dict):
-        return False
-
-    baseline = artifact.get("baseline")
-    if not isinstance(baseline, dict):
-        return False
-
-    keyframes = baseline.get("keyframes")
-    if not isinstance(keyframes, dict):
-        return False
-
-    required = {"set_point", "release_point", "follow_through"}
-    return required.issubset(keyframes.keys())
-
-
-def try_load_latest_output_baseline() -> bool:
-    """
-    Auto-load the most recent valid baseline JSON from outputs/ if one is not
-    already active in memory.
-    """
-    if active_baseline["artifact"] is not None:
-        return True
-
-    project_root = Path(__file__).resolve().parent.parent.parent.parent
-    outputs_dir = project_root / "outputs"
-
-    if not outputs_dir.exists():
-        logger.info("outputs/ directory not found; no baseline auto-load performed.")
-        return False
-
-    candidates = sorted(
-        outputs_dir.rglob("*.json"),
-        key=lambda p: p.stat().st_mtime,
-        reverse=True,
-    )
-
-    for candidate in candidates:
-        try:
-            with open(candidate, "r", encoding="utf-8") as f:
-                artifact = json.load(f)
-
-            if not _is_valid_baseline_artifact(artifact):
-                continue
-
-            active_baseline["artifact"] = artifact
-            active_baseline["source"] = str(candidate)
-            logger.info("Auto-loaded baseline from outputs: %s", candidate)
-            return True
-
-        except Exception as e:
-            logger.debug("Skipping baseline auto-load candidate %s: %s", candidate, e)
-
-    logger.info("No valid baseline JSON found in outputs/.")
-    return False
-
-
-def resolve_active_baseline_artifact() -> Optional[Dict[str, Any]]:
-    """
-    Return the active baseline artifact from memory, or auto-load the most
-    recent valid one from outputs/ if available.
-    """
-    artifact = active_baseline.get("artifact")
-    if artifact is not None:
-        return artifact
-
-    if try_load_latest_output_baseline():
-        return active_baseline.get("artifact")
-
-    return None
 
 
 # ── Pipeline config ─────────────────────────────────────────────────
