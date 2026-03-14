@@ -17,10 +17,12 @@ import {
   mediaDevices,
   registerGlobals,
 } from "react-native-webrtc";
+import Tts from 'react-native-tts';
+
 
 registerGlobals();
 
-const API_BASE = "http://192.168.31.89:7999";
+const API_BASE = "http://192.168.2.121:7999";
 
 export function LiveStreaming() {
   const [facing, setFacing] = useState<"user" | "environment">("environment");
@@ -33,6 +35,92 @@ export function LiveStreaming() {
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const localStreamRef = useRef<any>(null);
 
+  const [latestFeedback, setLatestFeedback] = useState("");
+
+
+  useEffect(() => {
+
+    // Initialize TTS for Android
+    Tts.setDefaultLanguage('en-US');
+    Tts.setDefaultRate(0.5);  // change voice speed here
+    Tts.setDefaultPitch(1.0);
+
+    // Check TTS engine status
+    Tts.getInitStatus().then(() => {
+      console.log('TTS engine ready');
+    }).catch((err) => {
+      if (err.code === 'no_engine') {
+        console.log('📱 No TTS engine, requesting install...');
+        Tts.requestInstallEngine();
+      }
+    });
+
+    // TTS event listeners
+    Tts.addEventListener('tts-finish', (event) => {
+      console.log('TTS finished:', event);
+    });
+    Tts.addEventListener('tts-error', (event) => {
+      console.log('TTS error:', event);
+    });
+
+    return () => {
+      Tts.removeAllListeners('tts-finish');
+      Tts.removeAllListeners('tts-error');
+      Tts.stop();
+    };
+  }, []);
+
+  // Parse function
+  const extractFeedbackText = (message: any): string => {
+  console.log('🔍 Input:', JSON.stringify(message));
+  
+  try {
+    
+    let input = typeof message === 'string' ? message : JSON.stringify(message);
+    
+    // for now extract everything inside [] brackets
+    let bracketMatch = input.match(/\[(.*?)\]/s);
+    if (bracketMatch) {
+      let bracketText = bracketMatch[1];
+      console.log('BRACKETS FOUND:', bracketText);
+      
+      // from brackets, extract quoted text ""
+      let quoteMatch = bracketText.match(/"([^"]*)"/g);
+      if (quoteMatch) {
+        let finalText = quoteMatch.map(q => q.replace(/"/g, '')).join(' ');
+        console.log('FINAL QUOTES:', finalText);
+        return finalText;
+      }
+      
+      // If no quotes in brackets, return brackets content
+      return bracketText;
+    }
+    
+    return input.trim();
+    
+  } catch (error) {
+    console.error('Extract error:', error);
+    return 'Feedback unavailable';
+  }
+};
+
+  // speak feedback
+  const speakFeedback = (data: any) => {
+    try {
+      const fullMessage = data.content || data.message || data.text || JSON.stringify(data);
+      const textToSpeak = extractFeedbackText(fullMessage);
+      
+      console.log('🎤 Speaking:', textToSpeak);
+      setLatestFeedback(textToSpeak);
+      
+      // Stop any previous speech and play new one
+      Tts.stop();
+      Tts.speak(textToSpeak);
+    } catch (error) {
+      console.error('Speech error:', error);
+    }
+  };
+  
   useEffect(() => {
     let interval: NodeJS.Timeout | null = null;
 
@@ -99,6 +187,10 @@ export function LiveStreaming() {
 
   const stopStreaming = () => {
     try {
+
+      // stop tts
+      Tts.stop();
+
       if (pcRef.current) {
         (pcRef as any).current.oniceconnectionstatechange = null;
         (pcRef as any).current.onconnectionstatechange = null;
@@ -126,6 +218,7 @@ export function LiveStreaming() {
 
       setLocalStream(null);
       setStreaming(false);
+      setLatestFeedback("");
       console.log("WebRTC streaming stopped.");
     } catch (error) {
       console.warn("Failed to stop WebRTC streaming:", error);
@@ -199,6 +292,21 @@ export function LiveStreaming() {
         const data = JSON.parse(event.data);
         console.log("Received message from backend:", data);
       };
+
+
+      (feedbackChannel as any).onmessage = (event: any) => {
+        try {
+          const data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
+          console.log("📨 Received feedback from backend:", data);
+          
+          // tts playback
+          speakFeedback(data);
+          
+        } catch (error) {
+          console.error("Error parsing feedback:", error, event.data);
+        }
+      };
+
 
       console.log("Creating WebRTC offer...");
       const offer = await pc.createOffer();

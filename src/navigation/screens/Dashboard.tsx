@@ -78,7 +78,7 @@ export function Dashboard() {
       } as any);
 
       const res = await fetch(
-        "http://192.168.31.89:7999/api/v1/build_baseline",
+        "http://192.168.2.121:7999/api/v1/build_baseline",
         {
           method: "POST",
           body: formdata,
