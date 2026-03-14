@@ -20,7 +20,7 @@ import {
 
 registerGlobals();
 
-const API_BASE = "http://10.144.113.229:7999";
+const API_BASE = "http://192.168.31.89:7999";
 
 export function LiveStreaming() {
   const [facing, setFacing] = useState<"user" | "environment">("environment");
@@ -29,6 +29,7 @@ export function LiveStreaming() {
   const [seconds, setSeconds] = useState(0);
   const [localStream, setLocalStream] = useState<any>(null);
 
+  const feedbackChannelRef = useRef<any>(null);
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const localStreamRef = useRef<any>(null);
 
@@ -66,7 +67,7 @@ export function LiveStreaming() {
             duration: 600,
             useNativeDriver: true,
           }),
-        ])
+        ]),
       );
       animation.start();
     } else {
@@ -83,7 +84,7 @@ export function LiveStreaming() {
 
   const waitForIceGatheringComplete = async (
     pc: RTCPeerConnection,
-    timeoutMs: number = 10000
+    timeoutMs: number = 10000,
   ): Promise<void> => {
     const startedAt = Date.now();
 
@@ -142,7 +143,7 @@ export function LiveStreaming() {
           frameRate: 30,
           facingMode: facing,
           width: 720,
-          height: 1280
+          height: 1280,
         },
       });
 
@@ -151,7 +152,6 @@ export function LiveStreaming() {
       console.log("Local media stream acquired.");
       localStreamRef.current = stream;
       setLocalStream(stream);
-
 
       console.log("BEFORE");
       const pc = new RTCPeerConnection({
@@ -181,6 +181,24 @@ export function LiveStreaming() {
         console.log("Adding local track:", track.kind);
         pc.addTrack(track, stream);
       });
+
+      // Create feedback data channel
+      const feedbackChannel = pc.createDataChannel("feedback");
+      feedbackChannelRef.current = feedbackChannel;
+
+      (feedbackChannel as any).onopen = () => {
+        console.log("Feedback data channel opened");
+      };
+      (feedbackChannel as any).onclose = () => {
+        console.log("Feedback data channel closed");
+      };
+      (feedbackChannel as any).onerror = (error: any) => {
+        console.error("Feedback data channel error:", error);
+      };
+      (feedbackChannel as any).onmessage = (event: any) => {
+        const data = JSON.parse(event.data);
+        console.log("Received message from backend:", data);
+      };
 
       console.log("Creating WebRTC offer...");
       const offer = await pc.createOffer();
@@ -228,7 +246,7 @@ export function LiveStreaming() {
         new RTCSessionDescription({
           sdp: answer.sdp,
           type: answer.type,
-        })
+        }),
       );
 
       console.log("Remote description applied successfully.");
@@ -250,7 +268,9 @@ export function LiveStreaming() {
 
   function toggleCameraFacing() {
     if (streaming) return;
-    setFacing((current) => (current === "environment" ? "user" : "environment"));
+    setFacing((current) =>
+      current === "environment" ? "user" : "environment",
+    );
   }
 
   function formatTime(totalSeconds: number) {
@@ -301,7 +321,10 @@ export function LiveStreaming() {
         </Pressable>
 
         <Animated.View style={{ transform: [{ scale: pulse }] }}>
-          <TouchableOpacity style={styles.recordButton} onPress={toggleStreaming}>
+          <TouchableOpacity
+            style={styles.recordButton}
+            onPress={toggleStreaming}
+          >
             <View
               style={[
                 styles.recordInnerCircle,
