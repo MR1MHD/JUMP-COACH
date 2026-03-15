@@ -18,16 +18,21 @@ import {
   registerGlobals,
   MediaStreamTrack,
 } from "react-native-webrtc";
-import Tts from 'react-native-tts';
-
+import Tts from 'react-native-tts'; 
+import { StreamingSummary } from "./StreamingSummary";
 
 registerGlobals();
 
 const API_BASE = "http://192.168.2.121:7999";
 
+
 export function LiveStreaming() {
   const [facing, setFacing] = useState<"user" | "environment">("environment");
   const navigation = useNavigation();
+  
+  // pleas note that the summary screen is currently triggered immediately 
+  // after starting the stream for testing purposes.
+  // just switch from false to true .
   const [streaming, setStreaming] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [localStream, setLocalStream] = useState<any>(null);
@@ -35,7 +40,7 @@ export function LiveStreaming() {
   const feedbackChannelRef = useRef<any>(null);
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const localStreamRef = useRef<any>(null);
-
+  const [showSummary, setShowSummary] = useState(false);
   const [latestFeedback, setLatestFeedback] = useState("");
 
   const initializeCamera = async () => {
@@ -215,6 +220,7 @@ export function LiveStreaming() {
     
     setStreaming(false);  
     setLatestFeedback("");
+    setShowSummary(true); 
     Tts.stop();
     
     
@@ -225,7 +231,6 @@ export function LiveStreaming() {
       localStreamRef.current = null;
       setLocalStream(null);
     }
-
     
     if (pcRef.current) {
       pcRef.current.getSenders().forEach((sender) => {
@@ -463,6 +468,13 @@ export function LiveStreaming() {
           <FontAwesome6 name="camera-rotate" size={32} color="white" />
         </Pressable>
       </View>
+
+      <StreamingSummary
+        visible={showSummary}
+        data={{ duration: formatTime(seconds) }}
+        onClose={() => setShowSummary(false)}
+      />       
+      
     </SafeAreaView>
   );
 }
