@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, } from "react";
 import {
   Pressable,
   StyleSheet,
@@ -16,6 +16,7 @@ import {
   RTCView,
   mediaDevices,
   registerGlobals,
+  MediaStreamTrack,
 } from "react-native-webrtc";
 import Tts from 'react-native-tts';
 
@@ -37,6 +38,26 @@ export function LiveStreaming() {
 
   const [latestFeedback, setLatestFeedback] = useState("");
 
+  const initializeCamera = async () => {
+  try {
+    console.log("Initializing camera preview...");
+    const stream = await mediaDevices.getUserMedia({
+      audio: false,
+      video: {
+        frameRate: 30,
+        facingMode: facing,
+        width: 720,
+        height: 1280,
+      },
+    });
+    localStreamRef.current = stream;
+    setLocalStream(stream);
+    console.log("Camera preview ready.");
+  } catch (error) {
+    console.error("Camera init failed:", error);
+  }
+  };
+
 
   useEffect(() => {
 
@@ -50,7 +71,7 @@ export function LiveStreaming() {
       console.log('TTS engine ready');
     }).catch((err) => {
       if (err.code === 'no_engine') {
-        console.log('📱 No TTS engine, requesting install...');
+        console.log('No TTS engine');
         Tts.requestInstallEngine();
       }
     });
@@ -63,6 +84,8 @@ export function LiveStreaming() {
       console.log('TTS error:', event);
     });
 
+    initializeCamera();
+
     return () => {
       Tts.removeAllListeners('tts-finish');
       Tts.removeAllListeners('tts-error');
@@ -72,7 +95,7 @@ export function LiveStreaming() {
 
   // Parse function
   const extractFeedbackText = (message: any): string => {
-  console.log('🔍 Input:', JSON.stringify(message));
+  console.log('Input:', JSON.stringify(message));
   
   try {
     
@@ -110,10 +133,14 @@ export function LiveStreaming() {
       const fullMessage = data.content || data.message || data.text || JSON.stringify(data);
       const textToSpeak = extractFeedbackText(fullMessage);
       
-      console.log('🎤 Speaking:', textToSpeak);
-      setLatestFeedback(textToSpeak);
-      
-      // Stop any previous speech and play new one
+      if (Date.now() - (window as any).lastFeedbackTime < 2000) {
+      return; 
+    }
+    (window as any).lastFeedbackTime = Date.now();
+    
+    console.log('Speaking:', textToSpeak);
+    setLatestFeedback(textToSpeak);
+
       Tts.stop();
       Tts.speak(textToSpeak);
     } catch (error) {
@@ -125,17 +152,18 @@ export function LiveStreaming() {
     let interval: NodeJS.Timeout | null = null;
 
     if (streaming) {
-      interval = setInterval(() => {
-        setSeconds((s) => s + 1);
-      }, 1000);
-    } else {
-      setSeconds(0);
-      if (interval) clearInterval(interval);
-    }
+    // Clear any existing interval first
+    if (interval) clearInterval(interval);
+    interval = setInterval(() => {
+      setSeconds((s) => s + 1);
+    }, 1000);
+  } else {
+    setSeconds(0);
+  }
 
-    return () => {
-      if (interval) clearInterval(interval);
-    };
+  return () => {
+    if (interval) clearInterval(interval);
+  };
   }, [streaming]);
 
   const pulse = useRef(new Animated.Value(1)).current;
@@ -143,7 +171,10 @@ export function LiveStreaming() {
     let animation: Animated.CompositeAnimation | null = null;
 
     if (streaming) {
-      animation = Animated.loop(
+
+      pulse.stopAnimation();
+
+      Animated.loop(
         Animated.sequence([
           Animated.timing(pulse, {
             toValue: 1.15,
@@ -156,19 +187,13 @@ export function LiveStreaming() {
             useNativeDriver: true,
           }),
         ]),
-      );
-      animation.start();
+      ).start();
     } else {
       pulse.stopAnimation();
       pulse.setValue(1);
     }
 
-    return () => {
-      if (animation) {
-        animation.stop();
-      }
-    };
-  }, [streaming, pulse]);
+  }, [streaming]);
 
   const waitForIceGatheringComplete = async (
     pc: RTCPeerConnection,
@@ -185,73 +210,58 @@ export function LiveStreaming() {
     }
   };
 
-  const stopStreaming = () => {
-    try {
-
-      // stop tts
-      Tts.stop();
-
-      if (pcRef.current) {
-        (pcRef as any).current.oniceconnectionstatechange = null;
-        (pcRef as any).current.onconnectionstatechange = null;
-        (pcRef as any).current.onsignalingstatechange = null;
-        (pcRef as any).current.onicegatheringstatechange = null;
-
-        pcRef.current.getSenders().forEach((sender) => {
-          try {
-            sender.track?.stop();
-          } catch {}
-        });
-
-        pcRef.current.close();
-        pcRef.current = null;
-      }
-
-      if (localStreamRef.current) {
-        localStreamRef.current.getTracks().forEach((track: any) => {
-          try {
-            track.stop();
-          } catch {}
-        });
-        localStreamRef.current = null;
-      }
-
+  const stopStreaming = async () => {
+  try {
+    
+    setStreaming(false);  
+    setLatestFeedback("");
+    Tts.stop();
+    
+    
+    if (localStreamRef.current) {
+      localStreamRef.current.getTracks().forEach((track: MediaStreamTrack) => {
+        track.stop();
+      });
+      localStreamRef.current = null;
       setLocalStream(null);
-      setStreaming(false);
-      setLatestFeedback("");
-      console.log("WebRTC streaming stopped.");
-    } catch (error) {
-      console.warn("Failed to stop WebRTC streaming:", error);
     }
-  };
+
+    
+    if (pcRef.current) {
+      pcRef.current.getSenders().forEach((sender) => {
+        try { sender.track?.stop(); } catch {}
+      });
+      pcRef.current.close();
+      pcRef.current = null;
+    }
+
+    
+    setTimeout(async () => {
+      try {
+        console.log("Restarting camera...");
+        await initializeCamera();
+      } catch (e) {
+        console.log("Camera restart failed");
+        setTimeout(initializeCamera, 1000);
+      }
+    }, 100);
+
+  } catch (error) {
+    console.warn("Stop failed:", error);
+  }
+};
 
   const startStreaming = async () => {
     try {
-      console.log("Requesting local media stream...");
-
-      console.log("Before");
-      const stream = await mediaDevices.getUserMedia({
-        audio: false,
-        video: {
-          frameRate: 30,
-          facingMode: facing,
-          width: 720,
-          height: 1280,
-        },
-      });
-
-      console.log("AFTER");
-
-      console.log("Local media stream acquired.");
-      localStreamRef.current = stream;
-      setLocalStream(stream);
-
-      console.log("BEFORE");
+      
+      if (!localStreamRef.current) {
+         throw new Error("No camera stream available. Check permissions.");
+      }
+      
       const pc = new RTCPeerConnection({
         iceServers: [],
       });
 
-      console.log("AFTER");
       pcRef.current = pc;
 
       (pc as any).oniceconnectionstatechange = () => {
@@ -270,9 +280,9 @@ export function LiveStreaming() {
         console.log("ICE gathering state changed:", pc.iceGatheringState);
       };
 
-      stream.getTracks().forEach((track) => {
+      localStreamRef.current.getTracks().forEach((track: MediaStreamTrack) => {
         console.log("Adding local track:", track.kind);
-        pc.addTrack(track, stream);
+        pc.addTrack(track, localStreamRef.current);
       });
 
       // Create feedback data channel
@@ -297,7 +307,7 @@ export function LiveStreaming() {
       (feedbackChannel as any).onmessage = (event: any) => {
         try {
           const data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
-          console.log("📨 Received feedback from backend:", data);
+          console.log("Received feedback from backend:", data);
           
           // tts playback
           speakFeedback(data);
@@ -420,7 +430,8 @@ export function LiveStreaming() {
       {timer()}
 
       <View style={styles.controls}>
-        <Pressable
+        <Pressable 
+          android_disableSound={true}
           onPress={() => navigation.goBack()}
           disabled={streaming}
           style={streaming ? styles.PressableDisabled : null}
@@ -429,17 +440,19 @@ export function LiveStreaming() {
         </Pressable>
 
         <Animated.View style={{ transform: [{ scale: pulse }] }}>
-          <TouchableOpacity
-            style={styles.recordButton}
-            onPress={toggleStreaming}
-          >
-            <View
-              style={[
-                styles.recordInnerCircle,
-                streaming && styles.recordInnerCircleActive,
-              ]}
-            />
-          </TouchableOpacity>
+          <Pressable android_disableSound={true}> 
+            <TouchableOpacity
+              style={styles.recordButton}
+              onPress={toggleStreaming}
+            >
+              <View
+                style={[
+                  styles.recordInnerCircle,
+                  streaming && styles.recordInnerCircleActive,
+                ]}
+              />
+            </TouchableOpacity>
+          </Pressable>
         </Animated.View>
 
         <Pressable
