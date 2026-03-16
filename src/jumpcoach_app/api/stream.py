@@ -110,7 +110,9 @@ class LiveFrameNormalizer:
         if target_height % 2 == 1:
             target_height += 1
 
-        interpolation = cv2.INTER_AREA if self.target_width < width else cv2.INTER_LINEAR
+        interpolation = (
+            cv2.INTER_AREA if self.target_width < width else cv2.INTER_LINEAR
+        )
         return cv2.resize(
             image_bgr,
             (self.target_width, target_height),
@@ -145,14 +147,16 @@ def _get_pipeline_config() -> Dict[str, Any]:
     project_root = pathlib.Path(__file__).resolve().parent.parent.parent.parent
     config_path = project_root / "jumpcoach_app" / "pipeline_config.json"
     if not config_path.exists():
-         return {}
+        return {}
     with open(config_path, "r", encoding="utf-8") as f:
-         return json.load(f)
+        return json.load(f)
 
 
 def _get_active_baseline() -> Optional[Dict[str, Any]]:
     """Import and return the active baseline artifact from baseline_manager."""
-    from jumpcoach_app.ml.pipeline.baseline_manager import resolve_active_baseline_artifact
+    from jumpcoach_app.ml.pipeline.baseline_manager import (
+        resolve_active_baseline_artifact,
+    )
 
     return resolve_active_baseline_artifact()
 
@@ -325,7 +329,9 @@ async def _process_video_track(
             total_detected,
         )
 
-        feedback_logger.info("Session complete. Total shots detected: %s", total_detected)
+        feedback_logger.info(
+            "Session complete. Total shots detected: %s", total_detected
+        )
         feedback_logger.info("======================================")
 
         channel = feedback_channel.get("channel")

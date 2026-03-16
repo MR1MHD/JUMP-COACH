@@ -39,10 +39,12 @@ KEYFRAME_LABELS = {
 # These are fixed biomechanical thresholds in degrees / normalized units.
 # A coach would notice these deviations in real life.
 
-ELBOW_THRESHOLD_DEG = 10.0      # shooting-arm elbow flexion
-KNEE_THRESHOLD_DEG = 12.0       # knee flexion (per leg)
-WRIST_DISTANCE_THRESHOLD = 0.04 # wrist-to-shoulder relative offset (normalized image coords)
-FOOT_THRESHOLD_DEG = 10.0       # foot orientation
+ELBOW_THRESHOLD_DEG = 10.0  # shooting-arm elbow flexion
+KNEE_THRESHOLD_DEG = 12.0  # knee flexion (per leg)
+WRIST_DISTANCE_THRESHOLD = (
+    0.04  # wrist-to-shoulder relative offset (normalized image coords)
+)
+FOOT_THRESHOLD_DEG = 10.0  # foot orientation
 
 
 def generate_feedback(comparison_result: Dict[str, Any]) -> List[str]:
@@ -79,6 +81,7 @@ def generate_feedback(comparison_result: Dict[str, Any]) -> List[str]:
 
 # ── Elbow ───────────────────────────────────────────────────────────
 
+
 def _check_elbow(
     keyframe_data: Dict[str, Any],
     phase: str,
@@ -107,6 +110,7 @@ def _check_elbow(
 
 
 # ── Knees ───────────────────────────────────────────────────────────
+
 
 def _check_knees(
     keyframe_data: Dict[str, Any],
@@ -142,6 +146,7 @@ def _check_knees(
 
 
 # ── Wrist position ──────────────────────────────────────────────────
+
 
 def _check_wrist(
     keyframe_data: Dict[str, Any],
@@ -200,6 +205,7 @@ def _check_wrist(
 
 # ── Foot orientation ────────────────────────────────────────────────
 
+
 def _check_feet(
     keyframe_data: Dict[str, Any],
     phase: str,
@@ -235,12 +241,14 @@ def _check_feet(
 
 # ── Helpers ─────────────────────────────────────────────────────────
 
+
 def _is_number(value) -> bool:
     try:
         if value is None:
             return False
         v = float(value)
         import math
+
         return not math.isnan(v)
     except Exception:
         return False

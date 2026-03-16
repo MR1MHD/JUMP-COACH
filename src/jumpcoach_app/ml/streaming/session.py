@@ -95,7 +95,10 @@ class PracticeSessionAnalyzer:
 
         :return: basic session summary
         """
-        if self._current_shot_frames and len(self._current_shot_frames) >= self.min_forced_shot_frames:
+        if (
+            self._current_shot_frames
+            and len(self._current_shot_frames) >= self.min_forced_shot_frames
+        ):
             forced_shot = self._finalize_current_shot(
                 forced_completion=True,
                 segmenter_debug={
@@ -112,7 +115,10 @@ class PracticeSessionAnalyzer:
             "total_shots_detected": len(self.completed_shots),
             "session_complete": True,
         }
-        logger.info("Practice session finalized. total_shots_detected=%s", summary["total_shots_detected"])
+        logger.info(
+            "Practice session finalized. total_shots_detected=%s",
+            summary["total_shots_detected"],
+        )
         return summary
 
     def reset(self) -> None:

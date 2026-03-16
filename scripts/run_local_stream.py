@@ -39,8 +39,6 @@ SRC_PATH = PROJECT_ROOT / "src"
 sys.path.insert(0, str(SRC_PATH))
 
 
-
-
 logger = logging.getLogger(__name__)
 feedback_logger = logging.getLogger("feedback_logger")
 
@@ -64,7 +62,9 @@ def setup_feedback_logger() -> None:
     feedback_log_file = Path("outputs/feedback_log.txt")
     feedback_log_file.parent.mkdir(parents=True, exist_ok=True)
 
-    feedback_handler = logging.FileHandler(feedback_log_file, mode="w", encoding="utf-8")
+    feedback_handler = logging.FileHandler(
+        feedback_log_file, mode="w", encoding="utf-8"
+    )
     feedback_formatter = logging.Formatter("%(asctime)s - %(message)s")
     feedback_handler.setFormatter(feedback_formatter)
 
@@ -166,8 +166,7 @@ def run_local_stream_mode(
         "total_shots_detected": len(shot_results),
         "session_summary": session_summary,
         "shot_output_files": [
-            str(output_dir / f"shot_{r['shot_id']}.json")
-            for r in shot_results
+            str(output_dir / f"shot_{r['shot_id']}.json") for r in shot_results
         ],
     }
 
@@ -216,27 +215,25 @@ def main() -> None:
 
     video_path = Path(args.video_path)
     baseline_path = Path(args.baseline)
-    output_dir = Path(args.output_dir) / datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+    output_dir = Path(args.output_dir) / datetime.datetime.now().strftime(
+        "%Y%m%d_%H%M%S"
+    )
 
     config = {
         "fps": 30,
         "confidence_threshold": 0.5,
-
         # Visibility / smoothing
         "segmentation_min_visibility": 0.30,
         "ema_alpha": 0.35,
         "side_history_window": 20,
-
         # Velocity normalization
         "dt_clamp_low": 0.75,
         "dt_clamp_high": 1.25,
-
         # Ascending detection
         "ascend_wrist_vel_min": 0.15,
         "ascend_elbow_vel_min": 2.0,
         "ascend_elbow_angle_alt_min": 85.0,
         "ascend_frames_required": 2,
-
         # Apex (release) confirmation
         "apex_settle_frames": 3,
         "apex_wrist_above_shoulder_margin": -0.02,
@@ -245,17 +242,14 @@ def main() -> None:
         "apex_min_wrist_excursion": 0.03,
         "ascent_stall_timeout_ms": 400,
         "max_ascent_duration_ms": 3000,
-
         # Start backfill
         "start_backfill_ms": 200,
         "history_buffer_size": 45,
-
         # Reset gating
         "require_reset_between_shots": True,
         "reset_wrist_below_shoulder_margin": 0.01,
         "reset_elbow_angle_max": 130.0,
         "reset_frames_required": 3,
-
         # Follow-through / end
         "min_release_to_end_ms": 80,
         "min_tracking_duration_for_apex_ms": 320,
@@ -264,13 +258,11 @@ def main() -> None:
         "elbow_peak_tolerance_deg": 2.0,
         "knee_peak_tolerance_deg": 2.0,
         "peak_settle_frames": 3,
-
         # Safety timing
         "cooldown_ms": 500,
         "max_tracking_duration_ms": 1800,
         "tracking_missing_pose_grace_ms": 250,
         "ascending_missing_pose_grace_ms": 150,
-
         "pre_roll_frames": 45,
     }
 

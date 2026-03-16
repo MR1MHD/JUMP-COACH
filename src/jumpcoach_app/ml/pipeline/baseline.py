@@ -40,6 +40,7 @@ logger = logging.getLogger(__name__)
 # Schema helpers (unchanged)
 # ----------------------------------------------------------------------
 
+
 def _empty_landmark():
     return {"x": None, "y": None, "z": None, "visibility": None}
 
@@ -131,7 +132,9 @@ def _sanitize_for_json(obj):
     return obj
 
 
-def _find_nearest_timestamp_index(frames: List[Dict[str, Any]], target_timestamp_ms: int) -> int:
+def _find_nearest_timestamp_index(
+    frames: List[Dict[str, Any]], target_timestamp_ms: int
+) -> int:
     if not isinstance(frames, list) or len(frames) == 0:
         return 0
 
@@ -156,6 +159,7 @@ def _find_nearest_timestamp_index(frames: List[Dict[str, Any]], target_timestamp
 # Main pipeline
 # ----------------------------------------------------------------------
 
+
 def build_baseline(video_path, config=None):
     if config is None:
         project_root = Path(__file__).resolve().parent.parent.parent.parent
@@ -171,15 +175,12 @@ def build_baseline(video_path, config=None):
     log_filename = f"run_{datetime.datetime.now().strftime('%Y%m%d_%H_%M_%S')}.log"
     logging.basicConfig(
         level=logging.DEBUG,
-        format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-        handlers=[
-            logging.FileHandler(log_filename),
-            logging.StreamHandler()
-        ]
+        format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+        handlers=[logging.FileHandler(log_filename), logging.StreamHandler()],
     )
 
-    video_name = video_path.split('\\')
-    video_name = video_name[len(video_name)-1]
+    video_name = video_path.split("\\")
+    video_name = video_name[len(video_name) - 1]
     start_ts = time.time()
     video_file = Path(video_path)
 
@@ -236,8 +237,7 @@ def build_baseline(video_path, config=None):
     else:
         shot_frames = first_shot["frames"]
         logger.info(
-            "Segmentation isolated first shot: shot_id=%s frames=%s "
-            "start=%s end=%s",
+            "Segmentation isolated first shot: shot_id=%s frames=%s start=%s end=%s",
             first_shot.get("shot_id"),
             len(shot_frames),
             first_shot.get("start_timestamp_ms"),
@@ -293,14 +293,18 @@ def build_baseline(video_path, config=None):
         raw_kf_timestamps = {
             kf_name: pose_frames[idx].get("timestamp_ms", None)
             for kf_name, idx in idx_map.items()
-            if isinstance(idx, int) and 0 <= idx < len(pose_frames)
-               and isinstance(pose_frames[idx], dict)
+            if isinstance(idx, int)
+            and 0 <= idx < len(pose_frames)
+            and isinstance(pose_frames[idx], dict)
         }
 
         for kf_name, raw_ts in raw_kf_timestamps.items():
             if raw_ts is None:
                 continue
-            if not isinstance(cleaned_pose_frames, list) or len(cleaned_pose_frames) == 0:
+            if (
+                not isinstance(cleaned_pose_frames, list)
+                or len(cleaned_pose_frames) == 0
+            ):
                 continue
 
             cleaned_idx = _find_nearest_timestamp_index(cleaned_pose_frames, raw_ts)
@@ -309,12 +313,16 @@ def build_baseline(video_path, config=None):
             if not isinstance(pf, dict):
                 continue
 
-            artifact["baseline"]["keyframes"][kf_name]["timestamp_ms"] = pf.get("timestamp_ms", None)
-            artifact["baseline"]["keyframes"][kf_name]["landmarks"] = _copy_selected_landmarks(
-                pf.get("landmarks", None)
+            artifact["baseline"]["keyframes"][kf_name]["timestamp_ms"] = pf.get(
+                "timestamp_ms", None
+            )
+            artifact["baseline"]["keyframes"][kf_name]["landmarks"] = (
+                _copy_selected_landmarks(pf.get("landmarks", None))
             )
     except Exception:
-        logger.exception("Error during keyframe → artifact mapping. Artifact may be incomplete.")
+        logger.exception(
+            "Error during keyframe → artifact mapping. Artifact may be incomplete."
+        )
 
     # ------------------------------------------------------------------
     # Stage 7: Angle Computation

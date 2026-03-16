@@ -36,6 +36,7 @@ logger = logging.getLogger(__name__)
 # Public API
 # ----------------------------------------------------------------------
 
+
 def detect_keyframes(
     pose_frames: List[Dict[str, Any]],
     *,
@@ -130,7 +131,8 @@ def detect_keyframes(
     if release_idx is None:
         logger.info(
             "detect_keyframes: no valid apex found — using fallback | side=%s | n=%s",
-            side, n,
+            side,
+            n,
         )
         return _fallback_keyframes(pose_frames, side)
 
@@ -156,13 +158,20 @@ def detect_keyframes(
 
     # ── Ensure valid ordering ───────────────────────────────────────
     set_idx, release_idx, follow_idx = _repair_ordering(
-        n, set_idx, release_idx, follow_idx,
+        n,
+        set_idx,
+        release_idx,
+        follow_idx,
     )
 
     logger.info(
         "detect_keyframes: apex-aligned | side=%s | set=%s | release=%s | "
         "follow=%s | n=%s",
-        side, set_idx, release_idx, follow_idx, n,
+        side,
+        set_idx,
+        release_idx,
+        follow_idx,
+        n,
     )
 
     return {
@@ -175,6 +184,7 @@ def detect_keyframes(
 # ----------------------------------------------------------------------
 # Release point detection
 # ----------------------------------------------------------------------
+
 
 def _find_release_apex(
     wrist_y: np.ndarray,
@@ -207,7 +217,11 @@ def _find_release_apex(
     for i in range(n):
         if not visible[i]:
             continue
-        if not _finite(wrist_y[i]) or not _finite(elbow_angle[i]) or not _finite(knee_angle[i]):
+        if (
+            not _finite(wrist_y[i])
+            or not _finite(elbow_angle[i])
+            or not _finite(knee_angle[i])
+        ):
             continue
         if not _finite(shoulder_y[i]):
             continue
@@ -238,6 +252,7 @@ def _find_release_apex(
 # ----------------------------------------------------------------------
 # Set point detection
 # ----------------------------------------------------------------------
+
 
 def _find_set_point(
     knee_angle: np.ndarray,
@@ -278,7 +293,9 @@ def _find_set_point(
         logger.debug(
             "set_point: knee-bend method | search=[%s:%s] | "
             "set_idx=%s | knee_angle=%.1f",
-            search_start, search_end, set_idx,
+            search_start,
+            search_end,
+            set_idx,
             knee_angle[set_idx] if _finite(knee_angle[set_idx]) else -1,
         )
         return set_idx
@@ -302,6 +319,7 @@ def _find_set_point(
 # ----------------------------------------------------------------------
 # Follow-through detection
 # ----------------------------------------------------------------------
+
 
 def _find_follow_through(
     wrist_y: np.ndarray,
@@ -333,17 +351,26 @@ def _find_follow_through(
 
     # Wrist peak: lowest y (highest wrist) in the post-release window
     wrist_peak_idx = _arg_best_peak(
-        wrist_y, start=search_start, end=search_end, mode="min",
+        wrist_y,
+        start=search_start,
+        end=search_end,
+        mode="min",
     )
 
     # Elbow peak: largest angle (most extended)
     elbow_peak_idx = _arg_best_peak(
-        elbow_angle, start=search_start, end=search_end, mode="max",
+        elbow_angle,
+        start=search_start,
+        end=search_end,
+        mode="max",
     )
 
     # Knee peak: largest angle (most extended)
     knee_peak_idx = _arg_best_peak(
-        knee_angle, start=search_start, end=search_end, mode="max",
+        knee_angle,
+        start=search_start,
+        end=search_end,
+        mode="max",
     )
 
     # Follow-through = latest of the three peaks
@@ -351,7 +378,10 @@ def _find_follow_through(
 
     logger.debug(
         "follow_through: wrist_peak=%s elbow_peak=%s knee_peak=%s → follow=%s",
-        wrist_peak_idx, elbow_peak_idx, knee_peak_idx, follow_idx,
+        wrist_peak_idx,
+        elbow_peak_idx,
+        knee_peak_idx,
+        follow_idx,
     )
 
     return follow_idx
@@ -360,6 +390,7 @@ def _find_follow_through(
 # ----------------------------------------------------------------------
 # Signal building
 # ----------------------------------------------------------------------
+
 
 def _build_signal_pack(
     frames: List[Dict[str, Any]],
@@ -414,6 +445,7 @@ def _build_signal_pack(
 # ----------------------------------------------------------------------
 # Side selection
 # ----------------------------------------------------------------------
+
 
 def _choose_primary_side_visibility(
     frames: List[Dict[str, Any]],
@@ -473,7 +505,10 @@ def _choose_primary_side_visibility(
 # Series computation helpers
 # ----------------------------------------------------------------------
 
-def _compute_elbow_flexion_series(frames: List[Dict[str, Any]], side: str) -> np.ndarray:
+
+def _compute_elbow_flexion_series(
+    frames: List[Dict[str, Any]], side: str
+) -> np.ndarray:
     ang = np.full((len(frames),), np.nan, dtype=float)
     s_key = f"{side}_shoulder"
     e_key = f"{side}_elbow"
@@ -601,6 +636,7 @@ def _compute_required_side_visibility_mask(
 # Math / signal helpers
 # ----------------------------------------------------------------------
 
+
 def _lm_xyz(lm: Any) -> Optional[np.ndarray]:
     if not isinstance(lm, dict):
         return None
@@ -644,7 +680,7 @@ def _derivative(values: np.ndarray, t_ms: np.ndarray) -> np.ndarray:
         return out
 
     dt = (t[1:] - t[:-1]) / 1000.0
-    dv = (v[1:] - v[:-1])
+    dv = v[1:] - v[:-1]
 
     for i in range(len(dt)):
         if dt[i] <= 0 or np.isnan(dt[i]) or np.isnan(dv[i]):
@@ -708,7 +744,9 @@ def _arg_best_peak(series: np.ndarray, start: int, end: int, mode: str = "max") 
     return start + local
 
 
-def _repair_ordering(n: int, start_idx: int, release_idx: int, end_idx: int) -> Tuple[int, int, int]:
+def _repair_ordering(
+    n: int, start_idx: int, release_idx: int, end_idx: int
+) -> Tuple[int, int, int]:
     start_idx = _clamp(start_idx, 0, max(0, n - 3))
     release_idx = _clamp(release_idx, start_idx + 1, max(start_idx + 1, n - 2))
     end_idx = _clamp(end_idx, release_idx + 1, max(release_idx + 1, n - 1))
@@ -718,6 +756,7 @@ def _repair_ordering(n: int, start_idx: int, release_idx: int, end_idx: int) -> 
 # ----------------------------------------------------------------------
 # Trivial / fallback keyframes
 # ----------------------------------------------------------------------
+
 
 def _trivial_keyframes(n: int) -> Dict[str, int]:
     return {
@@ -754,7 +793,7 @@ def _fallback_keyframes(frames: List[Dict[str, Any]], side: str) -> Dict[str, in
         set_idx = int(np.nanargmin(pre))
     set_idx = _clamp(set_idx, 0, max(0, release_idx - 1))
 
-    post = np.array(elbow_angles[release_idx + 1:], dtype=float)
+    post = np.array(elbow_angles[release_idx + 1 :], dtype=float)
     if len(post) == 0 or np.all(np.isnan(post)):
         follow_idx = min(n - 1, release_idx + 1)
     else:
@@ -763,7 +802,11 @@ def _fallback_keyframes(frames: List[Dict[str, Any]], side: str) -> Dict[str, in
 
     logger.info(
         "detect_keyframes: fallback | side=%s | set=%s | release=%s | follow=%s | n=%s",
-        side, set_idx, release_idx, follow_idx, n,
+        side,
+        set_idx,
+        release_idx,
+        follow_idx,
+        n,
     )
 
     return {

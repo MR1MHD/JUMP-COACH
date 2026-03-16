@@ -21,8 +21,8 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-
 # ── Endpoints ───────────────────────────────────────────────────────
+
 
 @router.get("/health")
 def healthcheck():

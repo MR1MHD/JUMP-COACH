@@ -1,7 +1,7 @@
 """
 OVERVIEW:
 This file serves as the command-line entry point for User Story 1
-. It is responsible 
+. It is responsible
 for invoking the baseline creation method defined in baseline.py, which connects and
 coordinates all underlying modules involved in building the baseline shooting form model.
 
@@ -40,7 +40,6 @@ def run_baseline_mode(args, logger):
         "fps": 30,
         "resize": True,
         "confidence_threshold": 0.5,
-
         "pre_roll_frames": 45,
     }
 
@@ -67,11 +66,11 @@ def main():
     log_filename = str(Path(__file__).with_name("run.log"))
     logging.basicConfig(
         level=logging.DEBUG,
-        format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+        format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
         handlers=[
             logging.FileHandler(log_filename, encoding="utf-8"),
-            logging.StreamHandler()
-        ]
+            logging.StreamHandler(),
+        ],
     )
     logger = logging.getLogger(__name__)
     logger.info("App started.")
@@ -80,9 +79,13 @@ def main():
     # 1. video_path: path to the input video file
     # 2. output: path to the output JSON file (optional, default: baseline_model.json)
 
-    parser = argparse.ArgumentParser(description="Build a baseline shooting form model from a video")
+    parser = argparse.ArgumentParser(
+        description="Build a baseline shooting form model from a video"
+    )
     parser.add_argument("video_path", help="Path to the video file")
-    parser.add_argument("--output", default="baseline_model.json", help="Output JSON file path")
+    parser.add_argument(
+        "--output", default="baseline_model.json", help="Output JSON file path"
+    )
 
     args = parser.parse_args()
     run_baseline_mode(args, logger)
