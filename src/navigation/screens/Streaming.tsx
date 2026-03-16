@@ -645,4 +645,26 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: "600",
   },
+
+  statusBanner: {
+    position: "absolute",
+    top: 90,
+    alignSelf: "center",
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+
+  statusBannerInfo: {
+    backgroundColor: "rgba(0,0,0,0.6)",
+  },
+
+  statusBannerError: {
+    backgroundColor: "rgba(255,0,0,0.7)",
+  },
+
+  statusBannerText: {
+    color: "white",
+    fontSize: 13,
+  },
 });
