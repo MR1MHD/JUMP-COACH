@@ -1,4 +1,5 @@
 <<<<<<< HEAD:Front-end/src/navigation/screens/Login.tsx
+<<<<<<< HEAD:Front-end/src/navigation/screens/Login.tsx
 import { Button, Text } from '@react-navigation/elements';
 import { StyleSheet, View, Image, TextInput, TouchableOpacity } from 'react-native';
 
@@ -118,6 +119,9 @@ const styles = StyleSheet.create({
 });
 =======
 import React, { useState } from "react";
+=======
+import React, { useState, useRef } from "react";
+>>>>>>> JumpCoachApp/master:src/navigation/screens/Login.tsx
 import {
   StyleSheet,
   View,
@@ -128,6 +132,7 @@ import {
   ScrollView,
   ActivityIndicator,
   Alert,
+  Platform,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { Text } from "@react-navigation/elements";
@@ -140,6 +145,24 @@ export function LoginScreen() {
   const [loading, setLoading] = useState(false);
   const navigation = useNavigation();
 
+  const scrollRef = useRef<ScrollView>(null);
+
+  const scrollToInput = (reactNode: any) => {
+    scrollRef.current?.scrollTo(reactNode);
+  };
+
+  const validateFields = () => {
+    if (!email.trim() || !password.trim()) {
+      Alert.alert("Missing Information", "Please fill in all fields.");
+      return false;
+    }
+    if (!email.includes("@") || !email.includes(".")) {
+      Alert.alert("Invalid Email", "Please enter a valid email address.");
+      return false;
+    }
+    return true;
+  };
+
   /**
    * handleLogin function
    * Source: https://github.com/thebase666/Setup-Firebase-Auth-In-React-Native-Expo-2026-/blob/main/app/login.tsx
@@ -147,26 +170,50 @@ export function LoginScreen() {
    * Date: February 2026
    */
   const handleLogin = async () => {
-    if (!email || !password)
-      return Alert.alert("Error", "Please fill in all the fields.");
+    if (loading) return;
+    if (!validateFields()) return;
 
     setLoading(true);
+
     try {
-      await signInWithEmailAndPassword(auth, email, password);
-      Alert.alert("Welcome", `Hi ${password}!`);
+      await signInWithEmailAndPassword(auth, email.trim(), password.trim());
+      Alert.alert(
+        "Welcome Back!",
+        "You have successfully signed in.\n" + password
+      );
     } catch (error: any) {
-      Alert.alert("Login Failed", error.message);
+      let message = "Something went wrong. Please try again.";
+
+      if (error.code === "auth/user-not-found") {
+        message = "No account found with this email.";
+      } else if (error.code === "auth/wrong-password") {
+        message = "Incorrect password. Please try again.";
+      } else if (error.code === "auth/invalid-email") {
+        message = "This email address is invalid.";
+      } else if (error.code === "auth/too-many-requests") {
+        message =
+          "Too many failed attempts. Please wait a moment before trying again.";
+      }
+
+      Alert.alert("Login Failed", message);
+    } finally {
+      setLoading(false);
     }
-    //Hello123
-    //Tele123
   };
 
   return (
-    <KeyboardAvoidingView style={styles.container}>
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
+    >
       <ScrollView
+        ref={scrollRef}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
       >
+        {/* Logo */}
         <View style={styles.header}>
           <Image
             source={require("../../../img/Jump.png")}
@@ -175,40 +222,59 @@ export function LoginScreen() {
           <Text style={styles.logoText}>JumpCoach</Text>
         </View>
 
+        {/* Welcome */}
         <View style={styles.welcomeSection}>
           <Text style={styles.signInText}>Sign In</Text>
-          <Text style={styles.hiText}>Hi there! Nice to see you again</Text>
+          <Text style={styles.hiText}>
+            Welcome back! Let’s get you logged in.
+          </Text>
         </View>
 
+        {/* Form */}
         <View style={styles.form}>
           <View style={styles.inputGroup}>
             <Text style={styles.label}>Email</Text>
             <TextInput
-              placeholder="example@email.com"
+              placeholder="you@example.com"
               style={styles.input}
               value={email}
               onChangeText={setEmail}
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}
+              placeholderTextColor="#B0B0B0"
+              onFocus={(e) => scrollToInput(e.target)}
             />
           </View>
 
           <View style={styles.inputGroup}>
             <Text style={styles.label}>Password</Text>
             <TextInput
-              placeholder="Password"
+              placeholder="••••••••"
               style={styles.input}
               value={password}
               onChangeText={setPassword}
               secureTextEntry
+              placeholderTextColor="#B0B0B0"
+              onFocus={(e) => scrollToInput(e.target)}
             />
           </View>
 
-          <TouchableOpacity style={[styles.loginButton]} onPress={handleLogin}>
-            <Text style={styles.loginButtonText}>Sign In</Text>
+          {/* Login Button */}
+          <TouchableOpacity
+            style={[styles.loginButton, loading && styles.disabledButton]}
+            onPress={handleLogin}
+            disabled={loading}
+            activeOpacity={0.8}
+          >
+            {loading ? (
+              <ActivityIndicator color="white" />
+            ) : (
+              <Text style={styles.loginButtonText}>Sign In</Text>
+            )}
           </TouchableOpacity>
 
+          {/* Links */}
           <View style={styles.linksRow}>
             <TouchableOpacity
               onPress={() => navigation.navigate("ResetPassword")}
@@ -230,105 +296,117 @@ export function LoginScreen() {
     </KeyboardAvoidingView>
   );
 }
+
+const COLORS = {
+  primary: "#00a4d3",
+  textDark: "#333",
+  textLight: "#707070",
+  border: "#E0E0E0",
+  white: "#fff",
+};
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "white",
+    backgroundColor: COLORS.white,
   },
   scrollContent: {
     paddingHorizontal: 30,
     paddingTop: 60,
-    paddingBottom: 40,
+    paddingBottom: 60,
   },
+
   header: {
     alignItems: "center",
     marginBottom: 40,
   },
   logo: {
-    width: 100,
-    height: 100,
-    borderRadius: 20,
+    width: 110,
+    height: 110,
+    borderRadius: 22,
   },
   logoText: {
-    fontSize: 22,
+    fontSize: 24,
     fontWeight: "700",
-    color: "#555",
-    marginTop: 10,
+    color: COLORS.textDark,
+    marginTop: 12,
   },
+
   welcomeSection: {
     marginBottom: 30,
   },
   signInText: {
-    fontSize: 32,
+    fontSize: 34,
     fontWeight: "800",
-    color: "#1A1A1A",
-    marginBottom: 8,
+    color: COLORS.textDark,
+    marginBottom: 6,
   },
   hiText: {
     fontSize: 16,
-    color: "#707070",
+    color: COLORS.textLight,
   },
+
   form: {
     width: "100%",
   },
   inputGroup: {
-    marginBottom: 20,
+    marginBottom: 22,
   },
   label: {
     fontSize: 14,
     fontWeight: "700",
-    color: "#00a4d3",
+    color: COLORS.primary,
     marginBottom: 8,
-    textTransform: "uppercase",
-    letterSpacing: 1,
+    letterSpacing: 0.5,
   },
   input: {
-    height: 45,
+    height: 48,
     borderBottomWidth: 1.5,
-    borderBottomColor: "#E0E0E0",
+    borderBottomColor: COLORS.border,
     fontSize: 16,
-    color: "#333",
-    paddingVertical: 5,
+    color: COLORS.textDark,
   },
+
   loginButton: {
-    backgroundColor: "#00a4d3",
+    backgroundColor: COLORS.primary,
     paddingVertical: 16,
     alignItems: "center",
     borderRadius: 12,
-    marginTop: 20,
-    shadowColor: "#00a4d3",
+    marginTop: 25,
+    shadowColor: COLORS.primary,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 5,
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
     elevation: 5,
   },
   disabledButton: {
-    backgroundColor: "#A0D8E8",
+    opacity: 0.6,
   },
   loginButtonText: {
-    color: "white",
+    color: COLORS.white,
     fontSize: 18,
     fontWeight: "700",
   },
+
   linksRow: {
-    marginTop: 25,
+    marginTop: 30,
     alignItems: "center",
   },
   forgotText: {
-    color: "#707070",
+    color: COLORS.textLight,
     fontSize: 14,
-    marginBottom: 15,
+    marginBottom: 18,
     textDecorationLine: "underline",
   },
   signUpContainer: {
     flexDirection: "row",
   },
   noAccountText: {
-    color: "#707070",
+    color: COLORS.textLight,
     fontSize: 15,
   },
   signUpLinkText: {
-    color: "#00a4d3",
+    color: COLORS.primary,
     fontSize: 15,
     fontWeight: "700",
   },

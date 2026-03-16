@@ -9,6 +9,7 @@ import {
   Alert,
   ScrollView,
   ActivityIndicator,
+  Platform,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { Text } from "@react-navigation/elements";
@@ -20,6 +21,18 @@ export function ResetPassword() {
   const [loading, setLoading] = useState(false);
   const navigation = useNavigation();
 
+  const validateEmail = () => {
+    if (!email.trim()) {
+      Alert.alert("Missing Email", "Please enter your email address.");
+      return false;
+    }
+    if (!email.includes("@") || !email.includes(".")) {
+      Alert.alert("Invalid Email", "Please enter a valid email address.");
+      return false;
+    }
+    return true;
+  };
+
   /**
    * handleReset function
    * Source: https://github.com/thebase666/Setup-Firebase-Auth-In-React-Native-Expo-2026-/blob/main/app/login.tsx
@@ -27,25 +40,45 @@ export function ResetPassword() {
    * Date: February 2026
    */
   const handleReset = async () => {
-    if (!email) return Alert.alert("Error", "Please provide your email.");
+    if (loading) return;
+    if (!validateEmail()) return;
 
     setLoading(true);
+
     try {
-      await sendPasswordResetEmail(auth, email);
-    } catch (error: any) {
-      Alert.alert("Alert", error.message);
-    } finally {
-      setLoading(true);
-      setTimeout(() => setLoading(false), 2000);
+      await sendPasswordResetEmail(auth, email.trim());
+      Alert.alert(
+        "Email Sent",
+        "A password reset link has been sent to your email.",
+      );
       navigation.goBack();
+    } catch (error: any) {
+      let message = "Something went wrong. Please try again.";
+
+      if (error.code === "auth/user-not-found") {
+        message = "No account found with this email.";
+      } else if (error.code === "auth/invalid-email") {
+        message = "This email address is invalid.";
+      } else if (error.code === "auth/too-many-requests") {
+        message =
+          "Too many attempts. Please wait a moment before trying again.";
+      }
+
+      Alert.alert("Reset Failed", message);
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <KeyboardAvoidingView style={styles.container}>
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    >
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
       >
         {/* Header Section */}
         <View style={styles.header}>
@@ -59,7 +92,7 @@ export function ResetPassword() {
         <View style={styles.welcomeSection}>
           <Text style={styles.signInText}>Reset Password</Text>
           <Text style={styles.hiText}>
-            Enter your email to receive a reset link
+            Enter your email and we’ll send you a reset link.
           </Text>
         </View>
 
@@ -68,12 +101,14 @@ export function ResetPassword() {
           <View style={styles.inputGroup}>
             <Text style={styles.label}>Email</Text>
             <TextInput
-              placeholder="example@email.com"
+              placeholder="you@example.com"
               style={styles.input}
               value={email}
               onChangeText={setEmail}
               keyboardType="email-address"
               autoCapitalize="none"
+              autoCorrect={false}
+              placeholderTextColor="#B0B0B0"
             />
           </View>
 
@@ -81,6 +116,7 @@ export function ResetPassword() {
             style={[styles.loginButton, loading && styles.disabledButton]}
             onPress={handleReset}
             disabled={loading}
+            activeOpacity={0.8}
           >
             {loading ? (
               <ActivityIndicator color="white" />
@@ -91,14 +127,8 @@ export function ResetPassword() {
 
           <View style={styles.linksRow}>
             <View style={styles.signUpContainer}>
-              <Text style={styles.noAccountText}>
-                Remembered your password?{" "}
-              </Text>
-              <TouchableOpacity
-                onPress={() => {
-                  navigation.goBack();
-                }}
-              >
+              <Text style={styles.noAccountText}>Remember your password? </Text>
+              <TouchableOpacity onPress={() => navigation.goBack()}>
                 <Text style={styles.signUpLinkText}>Back to Sign In</Text>
               </TouchableOpacity>
             </View>
@@ -109,100 +139,110 @@ export function ResetPassword() {
   );
 }
 
-// Styles are kept identical to your LoginScreen for consistency
+const COLORS = {
+  primary: "#00a4d3",
+  textDark: "#333",
+  textLight: "#707070",
+  border: "#E0E0E0",
+  white: "#fff",
+};
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "white",
+    backgroundColor: COLORS.white,
   },
   scrollContent: {
     paddingHorizontal: 30,
     paddingTop: 60,
     paddingBottom: 40,
   },
+
   header: {
     alignItems: "center",
     marginBottom: 40,
   },
   logo: {
-    width: 100,
-    height: 100,
-    borderRadius: 20,
+    width: 110,
+    height: 110,
+    borderRadius: 22,
   },
   logoText: {
-    fontSize: 22,
+    fontSize: 24,
     fontWeight: "700",
-    color: "#555",
-    marginTop: 10,
+    color: COLORS.textDark,
+    marginTop: 12,
   },
+
   welcomeSection: {
     marginBottom: 30,
   },
   signInText: {
     fontSize: 32,
     fontWeight: "800",
-    color: "#1A1A1A",
-    marginBottom: 8,
+    color: COLORS.textDark,
+    marginBottom: 6,
   },
   hiText: {
     fontSize: 16,
-    color: "#707070",
+    color: COLORS.textLight,
   },
+
   form: {
     width: "100%",
   },
   inputGroup: {
-    marginBottom: 20,
+    marginBottom: 22,
   },
   label: {
     fontSize: 14,
     fontWeight: "700",
-    color: "#00a4d3",
+    color: COLORS.primary,
     marginBottom: 8,
-    textTransform: "uppercase",
-    letterSpacing: 1,
+    letterSpacing: 0.5,
   },
   input: {
-    height: 45,
+    height: 48,
     borderBottomWidth: 1.5,
-    borderBottomColor: "#E0E0E0",
+    borderBottomColor: COLORS.border,
     fontSize: 16,
-    color: "#333",
-    paddingVertical: 5,
+    color: COLORS.textDark,
   },
+
   loginButton: {
-    backgroundColor: "#00a4d3",
+    backgroundColor: COLORS.primary,
     paddingVertical: 16,
     alignItems: "center",
     borderRadius: 12,
-    marginTop: 20,
-    shadowColor: "#00a4d3",
+    marginTop: 25,
+    shadowColor: COLORS.primary,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 5,
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
     elevation: 5,
   },
   disabledButton: {
-    backgroundColor: "#A0D8E8",
+    opacity: 0.6,
   },
   loginButtonText: {
-    color: "white",
+    color: COLORS.white,
     fontSize: 18,
     fontWeight: "700",
   },
+
   linksRow: {
-    marginTop: 25,
+    marginTop: 30,
     alignItems: "center",
   },
   signUpContainer: {
     flexDirection: "row",
   },
   noAccountText: {
-    color: "#707070",
+    color: COLORS.textLight,
     fontSize: 15,
   },
   signUpLinkText: {
-    color: "#00a4d3",
+    color: COLORS.primary,
     fontSize: 15,
     fontWeight: "700",
   },

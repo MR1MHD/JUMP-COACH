@@ -1,5 +1,4 @@
 import { Text } from "@react-navigation/elements";
-// Added ActivityIndicator for the loading animation
 import {
   StyleSheet,
   View,
@@ -12,13 +11,14 @@ import { useNavigation } from "@react-navigation/native";
 import * as ImagePicker from "expo-image-picker";
 import { signOut } from "firebase/auth";
 import { useState } from "react";
-import { auth } from "../../../firebaseConfig";
-//import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
-//import { collection, addDoc, serverTimestamp } from "firebase/firestore";
+import { auth, db, storage } from "../../../firebaseConfig";
+import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
+import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 
 export function Dashboard() {
   const navigate = useNavigation();
   const [loading, setLoading] = useState(false);
+  const [statusMessage, setStatusMessage] = useState("");
 
   /**
    * pickVideo function
@@ -27,17 +27,32 @@ export function Dashboard() {
    * Date: February 2026
    */
   const pickVideo = async () => {
-    let result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Videos,
-      allowsEditing: true,
-      quality: 0.5,
-    });
+    try {
+      const permission =
+        await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        alert("Please allow access to your media library to upload a video.");
+        return;
+      }
 
-    if (!result.canceled) {
-      const uri = result.assets[0].uri;
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Videos,
+        allowsEditing: true,
+        quality: 0.5,
+      });
+
+      if (result.canceled) return;
+
+      const uri = result.assets?.[0]?.uri;
+      if (!uri) {
+        alert("Could not load the selected video.");
+        return;
+      }
+
       await uploadVideo(uri);
-
-      console.log(result.assets[0].uri);
+    } catch (err) {
+      console.error("Video picker error:", err);
+      alert("Something went wrong while selecting your video.");
     }
   };
 
@@ -48,51 +63,75 @@ export function Dashboard() {
    * Date: February 2026
    */
   const uploadVideo = async (uriVid: string) => {
-    // const user = auth.currentUser;
-    // if (!user) return alert("You must be logged in!");
+    const user = auth.currentUser;
+    if (!user) {
+      alert("You must be logged in!");
+      return;
+    }
 
-    setLoading(true); // Start loading animation
+    setLoading(true);
+    setStatusMessage("Preparing video…");
 
     try {
-      // const response = await fetch(uriVid);
-      // const blob = await response.blob();
+      const response = await fetch(uriVid);
+      if (!response.ok) throw new Error("Could not read video file.");
+      const blob = await response.blob();
 
-      // const filename = `videos/${user.uid}/${Date.now()}.mp4`;
-      // const storageRef = ref(storage, filename);
-      // const uploadTask = await uploadBytesResumable(storageRef, blob);
+      const filename = `videos/${user.uid}/${Date.now()}.mp4`;
+      const storageRef = ref(storage, filename);
 
-      // const downloadURL = await getDownloadURL(uploadTask.ref);
+      setStatusMessage("Uploading to cloud…");
 
-      // await addDoc(collection(db, "uploads"), {
-      //   userId: user.uid,
-      //   videoUrl: downloadURL,
-      //   createdAt: serverTimestamp(),
-      //   type: "form_check",
-      // });
+      const uploadTask = await uploadBytesResumable(storageRef, blob);
+      const downloadURL = await getDownloadURL(uploadTask.ref);
+
+      setStatusMessage("Saving upload info…");
+
+      await addDoc(collection(db, "uploads"), {
+        userId: user.uid,
+        videoUrl: downloadURL,
+        createdAt: serverTimestamp(),
+        type: "form_check",
+      });
+
+      setStatusMessage("Sending to analysis server…");
 
       const formdata = new FormData();
       formdata.append("file", {
         uri: uriVid,
-        name: `upload_${Date.now()}.mp4`, // or parse from uriVid
+        name: filename,
         type: "video/mp4",
       } as any);
 
       const res = await fetch(
-        "http://10.144.113.229:7999/api/v1/build_baseline",
+        "http://192.168.2.121:7999/api/v1/build_baseline",
         {
           method: "POST",
           body: formdata,
         },
       );
+
+      if (!res.ok) throw new Error("Backend rejected the upload.");
+
       const data = await res.json();
       console.log("Backend response:", data);
 
       alert("Upload Successful!");
-    } catch (error) {
-      console.error(error);
-      alert("Upload failed");
+    } catch (error: any) {
+      console.error("Upload error:", error);
+
+      if (error.message.includes("Network")) {
+        alert("Network error. Please check your connection and try again.");
+      } else if (error.message.includes("read video")) {
+        alert("Could not read the selected video file.");
+      } else if (error.message.includes("Backend")) {
+        alert("The server could not process your video. Try again later.");
+      } else {
+        alert("Upload failed. Please try again.");
+      }
     } finally {
-      setLoading(false); // Stop loading animation regardless of result
+      setLoading(false);
+      setStatusMessage("");
     }
   };
 
@@ -122,14 +161,18 @@ export function Dashboard() {
 
       <View style={styles.spacerMd} />
 
-      {/* Upload button with conditional Loading Animation */}
       <TouchableOpacity
         style={[styles.primaryButton, loading && styles.disabledButton]}
         onPress={pickVideo}
         disabled={loading}
       >
         {loading ? (
-          <ActivityIndicator color={COLORS.white} />
+          <View style={styles.loadingRow}>
+            <ActivityIndicator color={COLORS.white} />
+            <Text style={styles.loadingText}>
+              {statusMessage || "Uploading…"}
+            </Text>
+          </View>
         ) : (
           <Text style={styles.primaryButtonText}>
             Upload Best Shooting Form Video
@@ -159,9 +202,10 @@ export function Dashboard() {
 
 const COLORS = {
   primary: "#00a4d3",
-  textDark: "#555",
-  bgLight: "#f2f9fc",
+  textDark: "#444",
+  bgLight: "#f4f9fc",
   white: "#fff",
+  danger: "#ff4d4d",
 };
 
 const SPACING = {
@@ -173,95 +217,115 @@ const SPACING = {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    paddingHorizontal: 40,
-    paddingTop: 60,
+    paddingHorizontal: 32,
+    paddingTop: 50,
     backgroundColor: COLORS.white,
   },
-  /* Profile */
+
   profileContainer: {
     flexDirection: "row",
     alignItems: "center",
-    padding: 15,
+    padding: 18,
     backgroundColor: COLORS.bgLight,
-    borderRadius: 14,
-    marginBottom: 30,
+    borderRadius: 16,
+    marginBottom: 28,
     shadowColor: "#000",
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-    elevation: 3,
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 4,
   },
 
   avatar: {
-    width: 55,
-    height: 55,
+    width: 60,
+    height: 60,
     borderRadius: 30,
-    marginRight: 15,
+    marginRight: 18,
     borderWidth: 2,
     borderColor: COLORS.primary,
   },
 
   welcomeText: {
-    fontSize: 14,
+    fontSize: 15,
     color: COLORS.textDark,
   },
 
   username: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: "700",
   },
 
-  /* Titles */
   title: {
-    fontSize: 26,
+    fontSize: 28,
     fontWeight: "700",
-    marginBottom: 20,
+    marginBottom: 18,
   },
 
-  /* Buttons */
   primaryButton: {
     backgroundColor: COLORS.primary,
     paddingVertical: 16,
-    borderRadius: 10,
+    borderRadius: 12,
     alignItems: "center",
-    justifyContent: "center", // Ensures spinner stays centered
-    minHeight: 55, // Prevents height jump when switching to spinner
+    minHeight: 56,
+    shadowColor: COLORS.primary,
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    elevation: 3,
   },
 
   primaryButtonText: {
     color: COLORS.white,
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: "600",
   },
 
-  // Style to visually indicate the button is inactive
   disabledButton: {
-    opacity: 0.7,
+    opacity: 0.6,
   },
 
-  /* Spacing utilities */
+  loadingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+
+  loadingText: {
+    color: COLORS.white,
+    marginLeft: 10,
+    fontSize: 16,
+  },
+
   spacerMd: {
     height: SPACING.md,
   },
+
   spacerLg: {
     height: SPACING.lg,
   },
 
-  /* Recent uploads box */
   recentUploadsBox: {
     height: 150,
     backgroundColor: COLORS.bgLight,
-    borderRadius: 14,
+    borderRadius: 16,
     justifyContent: "center",
     alignItems: "center",
+    shadowColor: "#000",
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 2,
   },
 
   recentUploadsText: {
     color: COLORS.textDark,
+    fontSize: 15,
   },
+
   secondaryButton: {
-    backgroundColor: "red",
+    backgroundColor: COLORS.danger,
     paddingVertical: 16,
-    borderRadius: 10,
+    borderRadius: 12,
     alignItems: "center",
+    shadowColor: COLORS.danger,
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    elevation: 3,
   },
 });

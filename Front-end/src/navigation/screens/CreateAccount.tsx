@@ -1,4 +1,5 @@
 <<<<<<< HEAD:Front-end/src/navigation/screens/CreateAccount.tsx
+<<<<<<< HEAD:Front-end/src/navigation/screens/CreateAccount.tsx
 import { Button, Text } from '@react-navigation/elements';
 import { StyleSheet, View, Image, TextInput, TouchableOpacity } from 'react-native';
 import { Checkbox } from 'expo-checkbox'
@@ -145,6 +146,9 @@ const styles = StyleSheet.create({
 });
 =======
 import React, { useState } from "react";
+=======
+import React, { useState, useRef } from "react";
+>>>>>>> JumpCoachApp/master:src/navigation/screens/CreateAccount.tsx
 import {
   StyleSheet,
   View,
@@ -155,10 +159,12 @@ import {
   KeyboardAvoidingView,
   ScrollView,
   ActivityIndicator,
+  Platform,
+  Keyboard,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { Text } from "@react-navigation/elements";
-import { Checkbox } from "expo-checkbox";
+import Checkbox from "expo-checkbox";
 import { auth } from "../../../firebaseConfig";
 import { createUserWithEmailAndPassword } from "@firebase/auth";
 
@@ -168,33 +174,76 @@ export function CreateAccount() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [isChecked, setChecked] = useState(false);
   const [loading, setLoading] = useState(false);
-  const navigate = useNavigation();
+  const navigation = useNavigation();
 
-    /**
-   * handleSignUp function
-   * Source: https://github.com/thebase666/Setup-Firebase-Auth-In-React-Native-Expo-2026-/blob/main/app/login.tsx
-   * Integrated and modified by: Florent
-   * Date: February 2026
-   */
+  const scrollRef = useRef<ScrollView>(null);
+
+  const scrollToInput = (reactNode: any) => {
+    scrollRef.current?.scrollTo(reactNode);
+  };
+
+  const validateFields = () => {
+    if (!email.trim() || !password.trim() || !confirmPassword.trim()) {
+      Alert.alert("Missing Information", "Please fill in all fields.");
+      return false;
+    }
+    if (!email.includes("@") || !email.includes(".")) {
+      Alert.alert("Invalid Email", "Please enter a valid email address.");
+      return false;
+    }
+    if (password.length < 6) {
+      Alert.alert("Weak Password", "Password must be at least 6 characters.");
+      return false;
+    }
+    if (password !== confirmPassword) {
+      Alert.alert("Password Mismatch", "Passwords do not match.");
+      return false;
+    }
+    if (!isChecked) {
+      Alert.alert("Terms Required", "You must accept the Terms & Privacy Policy.");
+      return false;
+    }
+    return true;
+  };
+
   const handleSignUp = async () => {
-    if (!email || !password)
-      return Alert.alert("Error", "Please fill in all the fields.");
+    if (loading) return;
+    if (!validateFields()) return;
 
     setLoading(true);
+
     try {
-      await createUserWithEmailAndPassword(auth, email, password);
+      await createUserWithEmailAndPassword(auth, email.trim(), password.trim());
+      Alert.alert("Account Created", "Your account has been successfully created.");
+      navigation.navigate("LoginScreen");
     } catch (error: any) {
-      Alert.alert("Account Creation Failed", error.message);
+      let message = "Something went wrong. Please try again.";
+
+      if (error.code === "auth/email-already-in-use") {
+        message = "This email is already registered.";
+      } else if (error.code === "auth/invalid-email") {
+        message = "This email address is invalid.";
+      } else if (error.code === "auth/weak-password") {
+        message = "Your password is too weak.";
+      }
+
+      Alert.alert("Sign Up Failed", message);
     } finally {
-      setLoading(true);
-      setTimeout(() => setLoading(false), 2000);
+      setLoading(false);
     }
   };
+
   return (
-    <KeyboardAvoidingView style={styles.container}>
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
+    >
       <ScrollView
+        ref={scrollRef}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
       >
         {/* Header Section */}
         <View style={styles.header}>
@@ -206,10 +255,8 @@ export function CreateAccount() {
         </View>
 
         <View style={styles.welcomeSection}>
-          <Text style={styles.signUpHeader}>Sign Up</Text>
-          <Text style={styles.hiText}>
-            Start improving your shooting skills!
-          </Text>
+          <Text style={styles.signUpHeader}>Create Account</Text>
+          <Text style={styles.hiText}>Start improving your shooting skills!</Text>
         </View>
 
         {/* Form Section */}
@@ -217,12 +264,15 @@ export function CreateAccount() {
           <View style={styles.inputGroup}>
             <Text style={styles.label}>Email</Text>
             <TextInput
-              placeholder="example@email.com"
+              placeholder="you@example.com"
               style={styles.input}
               value={email}
               onChangeText={setEmail}
               keyboardType="email-address"
               autoCapitalize="none"
+              autoCorrect={false}
+              placeholderTextColor="#B0B0B0"
+              onFocus={(e) => scrollToInput(e.target)}
             />
           </View>
 
@@ -234,6 +284,8 @@ export function CreateAccount() {
               value={password}
               onChangeText={setPassword}
               secureTextEntry
+              placeholderTextColor="#B0B0B0"
+              onFocus={(e) => scrollToInput(e.target)}
             />
           </View>
 
@@ -245,6 +297,8 @@ export function CreateAccount() {
               value={confirmPassword}
               onChangeText={setConfirmPassword}
               secureTextEntry
+              placeholderTextColor="#B0B0B0"
+              onFocus={(e) => scrollToInput(e.target)}
             />
           </View>
 
@@ -268,6 +322,7 @@ export function CreateAccount() {
             </View>
           </View>
 
+          {/* Sign Up Button */}
           <TouchableOpacity
             style={[
               styles.signUpButton,
@@ -275,6 +330,7 @@ export function CreateAccount() {
             ]}
             onPress={handleSignUp}
             disabled={!isChecked || loading}
+            activeOpacity={0.8}
           >
             {loading ? (
               <ActivityIndicator color="white" />
@@ -283,14 +339,11 @@ export function CreateAccount() {
             )}
           </TouchableOpacity>
 
+          {/* Footer */}
           <View style={styles.linksRow}>
             <View style={styles.footerContainer}>
               <Text style={styles.alreadyText}>Already have an account? </Text>
-              <TouchableOpacity
-                onPress={() => {
-                  navigate.navigate("LoginScreen");
-                }}
-              >
+              <TouchableOpacity onPress={() => navigation.navigate("LoginScreen")}>
                 <Text style={styles.signInLinkText}>Sign In!</Text>
               </TouchableOpacity>
             </View>
@@ -301,79 +354,89 @@ export function CreateAccount() {
   );
 }
 
+const COLORS = {
+  primary: "#00a4d3",
+  textDark: "#333",
+  textLight: "#707070",
+  border: "#E0E0E0",
+  white: "#fff",
+};
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "white",
+    backgroundColor: COLORS.white,
   },
   scrollContent: {
     paddingHorizontal: 30,
     paddingTop: 60,
-    paddingBottom: 40,
+    paddingBottom: 60,
   },
+
   header: {
     alignItems: "center",
     marginBottom: 32,
   },
   logo: {
-    width: 60,
-    height: 60,
-    borderRadius: 50,
+    width: 110,
+    height: 110,
+    borderRadius: 22,
     shadowOpacity: 0.3,
     shadowRadius: 5,
-    shadowColor: "#00a4d3",
+    shadowColor: COLORS.primary,
     elevation: 5,
   },
   logoText: {
-    fontSize: 16,
+    fontSize: 24,
     fontWeight: "700",
-    color: "#555",
-    marginTop: 8,
+    color: COLORS.textDark,
+    marginTop: 12,
   },
+
   welcomeSection: {
     marginBottom: 30,
   },
   signUpHeader: {
-    fontSize: 30,
+    fontSize: 32,
     fontWeight: "800",
-    color: "#1A1A1A",
-    marginBottom: 8,
+    color: COLORS.textDark,
+    marginBottom: 6,
   },
   hiText: {
-    fontSize: 14,
-    color: "#707070",
+    fontSize: 16,
+    color: COLORS.textLight,
   },
+
   form: {
     width: "100%",
   },
   inputGroup: {
-    marginBottom: 20,
+    marginBottom: 22,
   },
   label: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: "700",
-    color: "#00a4d3",
+    color: COLORS.primary,
     marginBottom: 8,
-    textTransform: "uppercase",
-    letterSpacing: 1,
+    letterSpacing: 0.5,
   },
   input: {
-    height: 45,
+    height: 48,
     borderBottomWidth: 1.5,
-    borderBottomColor: "#E0E0E0",
+    borderBottomColor: COLORS.border,
     fontSize: 16,
-    color: "#333",
-    paddingVertical: 5,
+    color: COLORS.textDark,
   },
+
   checkboxContainer: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 20,
+    marginBottom: 22,
     marginTop: 5,
   },
   checkbox: {
-    width: 18,
-    height: 18,
+    width: 20,
+    height: 20,
     marginRight: 10,
     borderRadius: 4,
   },
@@ -383,48 +446,49 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   normalText: {
-    color: "#707070",
+    color: COLORS.textLight,
     fontSize: 14,
   },
   linkText: {
-    color: "#00a4d3",
+    color: COLORS.primary,
     fontSize: 14,
     fontWeight: "600",
   },
+
   signUpButton: {
-    backgroundColor: "#00a4d3",
+    backgroundColor: COLORS.primary,
     paddingVertical: 16,
     alignItems: "center",
     borderRadius: 12,
-    shadowColor: "#00a4d3",
+    shadowColor: COLORS.primary,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 5,
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
     elevation: 5,
   },
   disabledButton: {
-    backgroundColor: "#A0D8E8",
+    opacity: 0.6,
     elevation: 0,
-    shadowOpacity: 0,
   },
   signUpButtonText: {
-    color: "white",
+    color: COLORS.white,
     fontSize: 18,
     fontWeight: "700",
   },
+
   linksRow: {
-    marginTop: 25,
+    marginTop: 30,
     alignItems: "center",
   },
   footerContainer: {
     flexDirection: "row",
   },
   alreadyText: {
-    color: "#707070",
+    color: COLORS.textLight,
     fontSize: 15,
   },
   signInLinkText: {
-    color: "#00a4d3",
+    color: COLORS.primary,
     fontSize: 15,
     fontWeight: "700",
   },

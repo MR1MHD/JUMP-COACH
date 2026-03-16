@@ -27,9 +27,6 @@
       },
       "package": "com.jumpcoachapp"
     },
-    "web": {
-      "favicon": "./assets/favicon.png"
-    },
     "plugins": [
       "expo-asset",
       [
