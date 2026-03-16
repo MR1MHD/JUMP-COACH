@@ -30,6 +30,7 @@ logger = logging.getLogger(__name__)
 # Artifact helpers (same schema as baseline)
 # ----------------------------------------------------------------------
 
+
 def _empty_landmark():
     return {"x": None, "y": None, "z": None, "visibility": None}
 
@@ -102,8 +103,8 @@ def _copy_selected_landmarks(src_landmarks: dict) -> dict:
 # Timestamp matching
 # ----------------------------------------------------------------------
 
-def _find_nearest_timestamp_index(frames: List[Dict[str, Any]], target_ts: int) -> int:
 
+def _find_nearest_timestamp_index(frames: List[Dict[str, Any]], target_ts: int) -> int:
     best_idx = 0
     best_diff = float("inf")
 
@@ -126,11 +127,10 @@ def _find_nearest_timestamp_index(frames: List[Dict[str, Any]], target_ts: int) 
 # Main pipeline
 # ----------------------------------------------------------------------
 
-def build_shot_artifact(
-    shot_frames: List[Dict[str, Any]],
-    config: Dict[str, Any]
-) -> Dict[str, Any]:
 
+def build_shot_artifact(
+    shot_frames: List[Dict[str, Any]], config: Dict[str, Any]
+) -> Dict[str, Any]:
     start_ts = time.time()
 
     if not isinstance(shot_frames, list) or len(shot_frames) == 0:
@@ -145,8 +145,7 @@ def build_shot_artifact(
     from jumpcoach_app.ml.pose.mediapipe_pose import infer_pose_sequence
 
     pose_frames = infer_pose_sequence(
-        frames=shot_frames,
-        confidence_threshold=confidence_threshold
+        frames=shot_frames, confidence_threshold=confidence_threshold
     )
 
     # ------------------------------------------------------------------
@@ -155,10 +154,7 @@ def build_shot_artifact(
 
     from jumpcoach_app.ml.features.keyframe_detection import detect_keyframes
 
-    idx_map = detect_keyframes(
-        pose_frames,
-        isolate_first_shot=False
-    )
+    idx_map = detect_keyframes(pose_frames, isolate_first_shot=False)
 
     # ------------------------------------------------------------------
     # Pose cleaning
@@ -166,9 +162,7 @@ def build_shot_artifact(
 
     from jumpcoach_app.ml.preprocessing.pose_cleaning import clean_pose_sequence
 
-    cleaned_pose_frames = clean_pose_sequence(
-        pose_frames=pose_frames
-    )
+    cleaned_pose_frames = clean_pose_sequence(pose_frames=pose_frames)
 
     # ------------------------------------------------------------------
     # Artifact skeleton
@@ -202,14 +196,10 @@ def build_shot_artifact(
     }
 
     for kf_name, raw_ts in raw_kf_timestamps.items():
-
         if raw_ts is None:
             continue
 
-        cleaned_idx = _find_nearest_timestamp_index(
-            cleaned_pose_frames,
-            raw_ts
-        )
+        cleaned_idx = _find_nearest_timestamp_index(cleaned_pose_frames, raw_ts)
 
         pf = cleaned_pose_frames[cleaned_idx]
 

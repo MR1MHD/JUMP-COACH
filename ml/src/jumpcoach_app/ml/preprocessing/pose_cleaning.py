@@ -33,13 +33,20 @@ logger = logging.getLogger(__name__)
 
 # These are the landmarks your baseline JSON schema cares about (v1).
 DEFAULT_REQUIRED_LANDMARKS = [
-    "left_shoulder", "right_shoulder",
-    "left_elbow", "right_elbow",
-    "left_wrist", "right_wrist",
-    "left_hip", "right_hip",
-    "left_knee", "right_knee",
-    "left_ankle", "right_ankle",
-    "left_foot_index", "right_foot_index",
+    "left_shoulder",
+    "right_shoulder",
+    "left_elbow",
+    "right_elbow",
+    "left_wrist",
+    "right_wrist",
+    "left_hip",
+    "right_hip",
+    "left_knee",
+    "right_knee",
+    "left_ankle",
+    "right_ankle",
+    "left_foot_index",
+    "right_foot_index",
 ]
 
 
@@ -72,12 +79,16 @@ def clean_pose_sequence(
         logger.info("clean_pose_sequence: no pose frames provided")
         return []
 
-    req = required_landmarks if required_landmarks is not None else DEFAULT_REQUIRED_LANDMARKS
+    req = (
+        required_landmarks
+        if required_landmarks is not None
+        else DEFAULT_REQUIRED_LANDMARKS
+    )
 
     # Ensure deterministic ordering
     frames_sorted = sorted(
         pose_frames,
-        key=lambda f: int(f.get("timestamp_ms", 0)) if isinstance(f, dict) else 0
+        key=lambda f: int(f.get("timestamp_ms", 0)) if isinstance(f, dict) else 0,
     )
 
     def _landmark_ok(lm: Any) -> bool:

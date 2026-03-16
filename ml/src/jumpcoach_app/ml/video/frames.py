@@ -25,12 +25,15 @@ LIBRARIES USED:
     #
     #    Output: ordered list of video frames.
 """
+
 import cv2
 import subprocess
 import uuid
 from pathlib import Path
 import logging
+
 logger = logging.getLogger(__name__)
+
 
 def get_frames(video_path, config):
     # resize and fix fps
@@ -45,9 +48,12 @@ def get_frames(video_path, config):
     try:
         cmd = [
             "ffmpeg",
-            "-i", str(video_path),
-            "-r", target_fps,
-            "-vf", "scale=640:-2",
+            "-i",
+            str(video_path),
+            "-r",
+            target_fps,
+            "-vf",
+            "scale=640:-2",
             str(normalized_path),
             "-y",
         ]
@@ -95,6 +101,3 @@ def get_frames(video_path, config):
 
     logger.info("extracting completed")
     return frame_dict
-
-
-

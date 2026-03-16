@@ -17,6 +17,7 @@ LIBRARIES USED:
 - numpy: used to store pose landmark coordinates and confidence values in a consistent
   numerical format for further processing.
 """
+
 from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
@@ -24,12 +25,14 @@ import logging
 
 import cv2
 import mediapipe as mp
-#import importlib
+# import importlib
 
 logger = logging.getLogger(__name__)
 
 
-def infer_pose_sequence(frames: List[Dict[str, Any]], confidence_threshold: float = 0.5) -> List[Dict[str, Any]]:
+def infer_pose_sequence(
+    frames: List[Dict[str, Any]], confidence_threshold: float = 0.5
+) -> List[Dict[str, Any]]:
     """
     Run MediaPipe Pose inference over an ordered list of frames.
 
@@ -58,12 +61,12 @@ def infer_pose_sequence(frames: List[Dict[str, Any]], confidence_threshold: floa
     # Ensure deterministic order (by timestamp)
     frames_sorted = sorted(
         frames,
-        key=lambda f: int(f.get("timestamp_ms", 0)) if isinstance(f, dict) else 0
+        key=lambda f: int(f.get("timestamp_ms", 0)) if isinstance(f, dict) else 0,
     )
 
     logger.info(f"infer_pose_sequence: running pose on {len(frames_sorted)} frames")
 
-    mp_pose = mp.solutions.pose 
+    mp_pose = mp.solutions.pose
 
     # MediaPipe landmark enum -> our lowercase keys (e.g., LEFT_SHOULDER -> left_shoulder)
     landmark_enum = mp_pose.PoseLandmark
@@ -87,7 +90,6 @@ def infer_pose_sequence(frames: List[Dict[str, Any]], confidence_threshold: floa
         min_detection_confidence=float(confidence_threshold),
         min_tracking_confidence=float(confidence_threshold),
     ) as pose:
-
         for i, fr in enumerate(frames_sorted):
             if not isinstance(fr, dict):
                 continue
@@ -96,21 +98,27 @@ def infer_pose_sequence(frames: List[Dict[str, Any]], confidence_threshold: floa
             img_bgr = fr.get("image_bgr", None)
 
             if tms is None or img_bgr is None:
-                pose_frames.append({"timestamp_ms": tms, "landmarks": _empty_landmarks()})
+                pose_frames.append(
+                    {"timestamp_ms": tms, "landmarks": _empty_landmarks()}
+                )
                 continue
 
             # Convert BGR -> RGB for MediaPipe
             try:
                 img_rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
             except Exception:
-                pose_frames.append({"timestamp_ms": int(tms), "landmarks": _empty_landmarks()})
+                pose_frames.append(
+                    {"timestamp_ms": int(tms), "landmarks": _empty_landmarks()}
+                )
                 continue
 
             results = pose.process(img_rgb)
 
             if results.pose_landmarks is None:
                 # No pose detected in this frame
-                pose_frames.append({"timestamp_ms": int(tms), "landmarks": _empty_landmarks()})
+                pose_frames.append(
+                    {"timestamp_ms": int(tms), "landmarks": _empty_landmarks()}
+                )
                 continue
 
             # Fill all 33 landmarks (normalized image space + visibility)
@@ -132,7 +140,9 @@ def infer_pose_sequence(frames: List[Dict[str, Any]], confidence_threshold: floa
 
             # Light periodic progress log
             if (i + 1) % 100 == 0:
-                logger.info(f"infer_pose_sequence: processed {i + 1}/{len(frames_sorted)} frames")
+                logger.info(
+                    f"infer_pose_sequence: processed {i + 1}/{len(frames_sorted)} frames"
+                )
 
     logger.info("infer_pose_sequence: completed pose extraction")
     return pose_frames

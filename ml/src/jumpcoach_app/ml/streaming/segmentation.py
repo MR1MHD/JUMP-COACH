@@ -67,7 +67,9 @@ class ApexShotSegmenter:
         self.config = config or {}
 
         # ── Pose / side ─────────────────────────────────────────────
-        self.min_visibility = float(self.config.get("segmentation_min_visibility", 0.30))
+        self.min_visibility = float(
+            self.config.get("segmentation_min_visibility", 0.30)
+        )
         self.side_history_window = int(self.config.get("side_history_window", 20))
 
         # ── Signal smoothing ────────────────────────────────────────
@@ -85,7 +87,9 @@ class ApexShotSegmenter:
         self.ascend_wrist_vel_min = float(self.config.get("ascend_wrist_vel_min", 0.15))
         # Elbow must be opening (positive velocity) OR already >90° to enter
         self.ascend_elbow_vel_min = float(self.config.get("ascend_elbow_vel_min", 2.0))
-        self.ascend_elbow_angle_alt_min = float(self.config.get("ascend_elbow_angle_alt_min", 85.0))
+        self.ascend_elbow_angle_alt_min = float(
+            self.config.get("ascend_elbow_angle_alt_min", 85.0)
+        )
         # Frames of ascending signal before entering ASCENDING
         self.ascend_frames_required = int(self.config.get("ascend_frames_required", 2))
 
@@ -106,12 +110,18 @@ class ApexShotSegmenter:
         self.apex_knee_angle_min = float(self.config.get("apex_knee_angle_min", 90.0))
         # Minimum vertical excursion of the wrist during ascent
         # (in normalized image coords — typically 0.03 = 3% of frame height)
-        self.apex_min_wrist_excursion = float(self.config.get("apex_min_wrist_excursion", 0.03))
+        self.apex_min_wrist_excursion = float(
+            self.config.get("apex_min_wrist_excursion", 0.03)
+        )
         # Stall-based timeout: if the wrist hasn't improved for this long, abort.
         # This replaces the old hard time limit so slow continuous ascents survive.
-        self.ascent_stall_timeout_ms = int(self.config.get("ascent_stall_timeout_ms", 400))
+        self.ascent_stall_timeout_ms = int(
+            self.config.get("ascent_stall_timeout_ms", 400)
+        )
         # Absolute safety limit — abort even if still ascending (prevents runaway)
-        self.max_ascent_duration_ms = int(self.config.get("max_ascent_duration_ms", 3000))
+        self.max_ascent_duration_ms = int(
+            self.config.get("max_ascent_duration_ms", 3000)
+        )
 
         # ── Start backfill ──────────────────────────────────────────
         # How far back (ms) from the ascent onset to place the shot start
@@ -124,23 +134,39 @@ class ApexShotSegmenter:
             self.config.get("min_tracking_duration_for_apex_ms", 320)
         )
         self.follow_frames_required = int(self.config.get("follow_frames_required", 2))
-        self.wrist_peak_drop_tolerance = float(self.config.get("wrist_peak_drop_tolerance", 0.006))
-        self.elbow_peak_tolerance_deg = float(self.config.get("elbow_peak_tolerance_deg", 2.0))
-        self.knee_peak_tolerance_deg = float(self.config.get("knee_peak_tolerance_deg", 2.0))
+        self.wrist_peak_drop_tolerance = float(
+            self.config.get("wrist_peak_drop_tolerance", 0.006)
+        )
+        self.elbow_peak_tolerance_deg = float(
+            self.config.get("elbow_peak_tolerance_deg", 2.0)
+        )
+        self.knee_peak_tolerance_deg = float(
+            self.config.get("knee_peak_tolerance_deg", 2.0)
+        )
         self.peak_settle_frames = int(self.config.get("peak_settle_frames", 3))
 
         # ── Safety / anti-retrigger ─────────────────────────────────
         self.cooldown_ms = int(self.config.get("cooldown_ms", 500))
-        self.max_tracking_duration_ms = int(self.config.get("max_tracking_duration_ms", 1800))
-        self.tracking_missing_pose_grace_ms = int(self.config.get("tracking_missing_pose_grace_ms", 250))
-        self.ascending_missing_pose_grace_ms = int(self.config.get("ascending_missing_pose_grace_ms", 150))
+        self.max_tracking_duration_ms = int(
+            self.config.get("max_tracking_duration_ms", 1800)
+        )
+        self.tracking_missing_pose_grace_ms = int(
+            self.config.get("tracking_missing_pose_grace_ms", 250)
+        )
+        self.ascending_missing_pose_grace_ms = int(
+            self.config.get("ascending_missing_pose_grace_ms", 150)
+        )
 
         # Reset gating — require the wrist to drop back down between shots
-        self.require_reset_between_shots = bool(self.config.get("require_reset_between_shots", True))
+        self.require_reset_between_shots = bool(
+            self.config.get("require_reset_between_shots", True)
+        )
         self.reset_wrist_below_shoulder_margin = float(
             self.config.get("reset_wrist_below_shoulder_margin", 0.01)
         )
-        self.reset_elbow_angle_max = float(self.config.get("reset_elbow_angle_max", 130.0))
+        self.reset_elbow_angle_max = float(
+            self.config.get("reset_elbow_angle_max", 130.0)
+        )
         self.reset_frames_required = int(self.config.get("reset_frames_required", 3))
 
         # ── History buffer size (frames) ────────────────────────────
@@ -152,7 +178,9 @@ class ApexShotSegmenter:
             static_image_mode=False,
             model_complexity=1,
             enable_segmentation=False,
-            min_detection_confidence=float(self.config.get("confidence_threshold", 0.5)),
+            min_detection_confidence=float(
+                self.config.get("confidence_threshold", 0.5)
+            ),
             min_tracking_confidence=float(self.config.get("confidence_threshold", 0.5)),
         )
 
@@ -236,7 +264,9 @@ class ApexShotSegmenter:
 
         # Reset gating
         self.awaiting_reset_after_shot = self.require_reset_between_shots
-        self.reset_counter = 0 if self.require_reset_between_shots else self.reset_frames_required
+        self.reset_counter = (
+            0 if self.require_reset_between_shots else self.reset_frames_required
+        )
 
         self._reset_peak_follow_state()
 
@@ -301,29 +331,40 @@ class ApexShotSegmenter:
         wrist_vel_up = -velocities["wrist_y"]  # positive = upward
 
         wrist_minus_shoulder = shoulder_y - wrist_y  # positive = wrist above shoulder
-        wrist_above_shoulder = wrist_minus_shoulder > self.apex_wrist_above_shoulder_margin
+        wrist_above_shoulder = (
+            wrist_minus_shoulder > self.apex_wrist_above_shoulder_margin
+        )
 
         # ── Store in history buffer ─────────────────────────────────
-        self.signal_history.append({
-            "timestamp_ms": timestamp_ms,
-            "wrist_y": wrist_y,
-            "shoulder_y": shoulder_y,
-            "elbow_angle": elbow_angle,
-            "knee_angle": knee_angle,
-            "wrist_vel_up": wrist_vel_up,
-            "elbow_vel": elbow_vel,
-            "side": side,
-        })
+        self.signal_history.append(
+            {
+                "timestamp_ms": timestamp_ms,
+                "wrist_y": wrist_y,
+                "shoulder_y": shoulder_y,
+                "elbow_angle": elbow_angle,
+                "knee_angle": knee_angle,
+                "wrist_vel_up": wrist_vel_up,
+                "elbow_vel": elbow_vel,
+                "side": side,
+            }
+        )
 
         # ── Debug logging ───────────────────────────────────────────
         logger.debug(
             "t=%s side=%s state=%s elbow=%.1f knee=%.1f wrist_y=%.4f "
             "wrist_vel_up=%.4f elbow_vel=%.1f wrist_above_sh=%s "
             "reset_ctr=%s awaiting_reset=%s",
-            timestamp_ms, side, self.state,
-            elbow_angle, knee_angle, wrist_y,
-            wrist_vel_up, elbow_vel, wrist_above_shoulder,
-            self.reset_counter, self.awaiting_reset_after_shot,
+            timestamp_ms,
+            side,
+            self.state,
+            elbow_angle,
+            knee_angle,
+            wrist_y,
+            wrist_vel_up,
+            elbow_vel,
+            wrist_above_shoulder,
+            self.reset_counter,
+            self.awaiting_reset_after_shot,
         )
 
         # ════════════════════════════════════════════════════════════
@@ -332,34 +373,57 @@ class ApexShotSegmenter:
 
         if self.state == self.MONITORING:
             decision = self._state_monitoring(
-                timestamp_ms, side, elbow_angle, knee_angle,
-                wrist_y, shoulder_y, wrist_vel_up, elbow_vel,
-                wrist_above_shoulder, decision,
+                timestamp_ms,
+                side,
+                elbow_angle,
+                knee_angle,
+                wrist_y,
+                shoulder_y,
+                wrist_vel_up,
+                elbow_vel,
+                wrist_above_shoulder,
+                decision,
             )
 
         elif self.state == self.ASCENDING:
             decision = self._state_ascending(
-                timestamp_ms, side, elbow_angle, knee_angle,
-                wrist_y, shoulder_y, wrist_vel_up, elbow_vel,
-                wrist_minus_shoulder, wrist_above_shoulder, decision,
+                timestamp_ms,
+                side,
+                elbow_angle,
+                knee_angle,
+                wrist_y,
+                shoulder_y,
+                wrist_vel_up,
+                elbow_vel,
+                wrist_minus_shoulder,
+                wrist_above_shoulder,
+                decision,
             )
 
         elif self.state == self.TRACKING:
             decision = self._state_tracking(
-                timestamp_ms, elbow_angle, knee_angle,
-                wrist_y, wrist_minus_shoulder, decision,
+                timestamp_ms,
+                elbow_angle,
+                knee_angle,
+                wrist_y,
+                wrist_minus_shoulder,
+                decision,
             )
 
         # ── Populate common debug fields ────────────────────────────
-        decision.update({
-            "shooting_side": self.locked_shooting_side or self.ascending_locked_side or side,
-            "elbow_angle": round(float(elbow_angle), 3),
-            "knee_angle": round(float(knee_angle), 3),
-            "elbow_velocity": round(float(elbow_vel), 3),
-            "wrist_velocity_up": round(float(wrist_vel_up), 6),
-            "wrist_minus_shoulder": round(float(wrist_minus_shoulder), 6),
-            "wrist_above_shoulder": wrist_above_shoulder,
-        })
+        decision.update(
+            {
+                "shooting_side": self.locked_shooting_side
+                or self.ascending_locked_side
+                or side,
+                "elbow_angle": round(float(elbow_angle), 3),
+                "knee_angle": round(float(knee_angle), 3),
+                "elbow_velocity": round(float(elbow_vel), 3),
+                "wrist_velocity_up": round(float(wrist_vel_up), 6),
+                "wrist_minus_shoulder": round(float(wrist_minus_shoulder), 6),
+                "wrist_above_shoulder": wrist_above_shoulder,
+            }
+        )
 
         return decision
 
@@ -380,10 +444,11 @@ class ApexShotSegmenter:
         wrist_above_shoulder: bool,
         decision: Dict[str, Any],
     ) -> Dict[str, Any]:
-
         # ── Reset gate (only after a completed shot) ────────────────
         if self.awaiting_reset_after_shot:
-            wrist_below = (shoulder_y - wrist_y) <= self.reset_wrist_below_shoulder_margin
+            wrist_below = (
+                shoulder_y - wrist_y
+            ) <= self.reset_wrist_below_shoulder_margin
             elbow_relaxed = elbow_angle <= self.reset_elbow_angle_max
 
             if wrist_below and elbow_relaxed:
@@ -412,8 +477,13 @@ class ApexShotSegmenter:
         logger.debug(
             "MONITORING | wrist_vel_up=%.4f (thr=%.4f) wrist_ascending=%s "
             "elbow_vel=%.1f elbow_angle=%.1f elbow_opening=%s → pattern=%s",
-            wrist_vel_up, self.ascend_wrist_vel_min, wrist_ascending,
-            elbow_vel, elbow_angle, elbow_opening, ascending_pattern,
+            wrist_vel_up,
+            self.ascend_wrist_vel_min,
+            wrist_ascending,
+            elbow_vel,
+            elbow_angle,
+            elbow_opening,
+            ascending_pattern,
         )
 
         if ascending_pattern:
@@ -435,7 +505,9 @@ class ApexShotSegmenter:
 
             logger.info(
                 "ASCENDING started at %s ms (side=%s, wrist_y=%.4f)",
-                timestamp_ms, side, wrist_y,
+                timestamp_ms,
+                side,
+                wrist_y,
             )
 
         decision["state"] = self.state
@@ -459,7 +531,6 @@ class ApexShotSegmenter:
         wrist_above_shoulder: bool,
         decision: Dict[str, Any],
     ) -> Dict[str, Any]:
-
         # Force side consistency
         side = self.ascending_locked_side or side
 
@@ -468,7 +539,9 @@ class ApexShotSegmenter:
 
         # Absolute safety limit (prevents runaway in degenerate cases)
         if ascent_elapsed > self.max_ascent_duration_ms:
-            logger.debug("Ascent hit absolute safety limit at %s ms — resetting", timestamp_ms)
+            logger.debug(
+                "Ascent hit absolute safety limit at %s ms — resetting", timestamp_ms
+            )
             self._reset_ascending()
             decision["state"] = self.state
             return decision
@@ -482,7 +555,8 @@ class ApexShotSegmenter:
             if stall_elapsed > self.ascent_stall_timeout_ms:
                 logger.debug(
                     "Ascent stalled at %s ms (no wrist improvement for %s ms) — resetting",
-                    timestamp_ms, stall_elapsed,
+                    timestamp_ms,
+                    stall_elapsed,
                 )
                 self._reset_ascending()
                 decision["state"] = self.state
@@ -500,9 +574,13 @@ class ApexShotSegmenter:
         logger.debug(
             "ASCENDING | elapsed=%s wrist_y=%.4f best=%.4f settle=%s/%s "
             "elbow=%.1f wrist_above_sh=%s",
-            ascent_elapsed, wrist_y, self.best_ascent_wrist_y,
-            self.frames_since_wrist_improved, self.apex_settle_frames,
-            elbow_angle, wrist_above_shoulder,
+            ascent_elapsed,
+            wrist_y,
+            self.best_ascent_wrist_y,
+            self.frames_since_wrist_improved,
+            self.apex_settle_frames,
+            elbow_angle,
+            wrist_above_shoulder,
         )
 
         # ── Check if wrist has peaked (apex reached) ────────────────
@@ -510,7 +588,9 @@ class ApexShotSegmenter:
             # Wrist has stopped ascending — evaluate if this is a real shot
 
             # Check 1: wrist excursion — did it travel enough?
-            excursion = (self.ascent_start_wrist_y or wrist_y) - self.best_ascent_wrist_y
+            excursion = (
+                self.ascent_start_wrist_y or wrist_y
+            ) - self.best_ascent_wrist_y
             excursion_ok = excursion >= self.apex_min_wrist_excursion
 
             # Check 2: elbow is at least somewhat extended
@@ -518,7 +598,9 @@ class ApexShotSegmenter:
 
             # Check 3: wrist reached above shoulder (or close)
             # Use the BEST wrist position, not current
-            best_wrist_above = (shoulder_y - self.best_ascent_wrist_y) > self.apex_wrist_above_shoulder_margin
+            best_wrist_above = (
+                shoulder_y - self.best_ascent_wrist_y
+            ) > self.apex_wrist_above_shoulder_margin
 
             # Check 4: knees are at least somewhat extended
             # Blocks rebounds where the player bends down to grab the ball
@@ -530,9 +612,15 @@ class ApexShotSegmenter:
                 "APEX CHECK | excursion=%.4f (min=%.4f) ok=%s | "
                 "elbow=%.1f (min=%.1f) ok=%s | knee=%.1f (min=%.1f) ok=%s | "
                 "wrist_above_sh=%s",
-                excursion, self.apex_min_wrist_excursion, excursion_ok,
-                elbow_angle, self.apex_elbow_angle_min, elbow_ok,
-                knee_angle, self.apex_knee_angle_min, knee_ok,
+                excursion,
+                self.apex_min_wrist_excursion,
+                excursion_ok,
+                elbow_angle,
+                self.apex_elbow_angle_min,
+                elbow_ok,
+                knee_angle,
+                self.apex_knee_angle_min,
+                knee_ok,
                 best_wrist_above,
             )
 
@@ -567,16 +655,22 @@ class ApexShotSegmenter:
                 logger.info(
                     "SHOT CONFIRMED | start=%s ms | release=%s ms | side=%s | "
                     "excursion=%.4f | elbow_at_apex=%.1f | knee_at_apex=%.1f",
-                    start_ts, release_ts, self.locked_shooting_side,
-                    excursion, elbow_angle, knee_angle,
+                    start_ts,
+                    release_ts,
+                    self.locked_shooting_side,
+                    excursion,
+                    elbow_angle,
+                    knee_angle,
                 )
 
-                decision.update({
-                    "shot_started": True,
-                    "state": self.state,
-                    "shot_start_timestamp_ms": start_ts,
-                    "release_timestamp_ms": release_ts,
-                })
+                decision.update(
+                    {
+                        "shot_started": True,
+                        "state": self.state,
+                        "shot_start_timestamp_ms": start_ts,
+                        "release_timestamp_ms": release_ts,
+                    }
+                )
                 return decision
             else:
                 # Failed confirmation — not a real shot
@@ -591,12 +685,11 @@ class ApexShotSegmenter:
         # ── Abort if wrist starts descending sharply without ever
         #    having gone above shoulder ──────────────────────────────
         # (Catches arm waves / non-shot motions early)
-        if (
-            ascent_elapsed > 300
-            and wrist_vel_up < -0.1
-            and not wrist_above_shoulder
-        ):
-            logger.debug("Ascent aborted — wrist descending without reaching shoulder at %s ms", timestamp_ms)
+        if ascent_elapsed > 300 and wrist_vel_up < -0.1 and not wrist_above_shoulder:
+            logger.debug(
+                "Ascent aborted — wrist descending without reaching shoulder at %s ms",
+                timestamp_ms,
+            )
             self._reset_ascending()
             decision["state"] = self.state
             return decision
@@ -617,10 +710,10 @@ class ApexShotSegmenter:
         wrist_minus_shoulder: float,
         decision: Dict[str, Any],
     ) -> Dict[str, Any]:
-
         tracking_elapsed = (
             timestamp_ms - self.release_timestamp_ms
-            if self.release_timestamp_ms is not None else 0
+            if self.release_timestamp_ms is not None
+            else 0
         )
 
         # ── Track follow-through peaks ──────────────────────────────
@@ -668,20 +761,24 @@ class ApexShotSegmenter:
 
                 logger.info(
                     "SHOT COMPLETE | start=%s ms | release=%s ms | end=%s ms",
-                    start_ts, release_ts, end_ts,
+                    start_ts,
+                    release_ts,
+                    end_ts,
                 )
 
                 self.last_shot_end_timestamp_ms = end_ts
                 self.reset_for_next_shot()
 
-                decision.update({
-                    "shot_completed": True,
-                    "reason": "followthrough_apex",
-                    "state": self.state,
-                    "shot_start_timestamp_ms": start_ts,
-                    "release_timestamp_ms": release_ts,
-                    "shot_end_timestamp_ms": end_ts,
-                })
+                decision.update(
+                    {
+                        "shot_completed": True,
+                        "reason": "followthrough_apex",
+                        "state": self.state,
+                        "shot_start_timestamp_ms": start_ts,
+                        "release_timestamp_ms": release_ts,
+                        "shot_end_timestamp_ms": end_ts,
+                    }
+                )
                 return decision
 
         # ── Timeout fallback ────────────────────────────────────────
@@ -693,20 +790,24 @@ class ApexShotSegmenter:
 
             logger.info(
                 "SHOT COMPLETE (timeout) | start=%s ms | release=%s ms | end=%s ms",
-                start_ts, release_ts, end_ts,
+                start_ts,
+                release_ts,
+                end_ts,
             )
 
             self.last_shot_end_timestamp_ms = end_ts
             self.reset_for_next_shot()
 
-            decision.update({
-                "shot_completed": True,
-                "reason": "timeout_fallback",
-                "state": self.state,
-                "shot_start_timestamp_ms": start_ts,
-                "release_timestamp_ms": release_ts,
-                "shot_end_timestamp_ms": end_ts,
-            })
+            decision.update(
+                {
+                    "shot_completed": True,
+                    "reason": "timeout_fallback",
+                    "state": self.state,
+                    "shot_start_timestamp_ms": start_ts,
+                    "release_timestamp_ms": release_ts,
+                    "shot_end_timestamp_ms": end_ts,
+                }
+            )
             return decision
 
         decision["state"] = self.state
@@ -743,17 +844,23 @@ class ApexShotSegmenter:
     ) -> bool:
         peak_updated = False
 
-        if self.best_wrist_y is None or wrist_y < (self.best_wrist_y - self.wrist_peak_drop_tolerance):
+        if self.best_wrist_y is None or wrist_y < (
+            self.best_wrist_y - self.wrist_peak_drop_tolerance
+        ):
             self.best_wrist_y = wrist_y
             self.best_wrist_timestamp_ms = timestamp_ms
             peak_updated = True
 
-        if self.best_elbow_angle is None or elbow_angle > (self.best_elbow_angle + self.elbow_peak_tolerance_deg):
+        if self.best_elbow_angle is None or elbow_angle > (
+            self.best_elbow_angle + self.elbow_peak_tolerance_deg
+        ):
             self.best_elbow_angle = elbow_angle
             self.best_elbow_timestamp_ms = timestamp_ms
             peak_updated = True
 
-        if self.best_knee_angle is None or knee_angle > (self.best_knee_angle + self.knee_peak_tolerance_deg):
+        if self.best_knee_angle is None or knee_angle > (
+            self.best_knee_angle + self.knee_peak_tolerance_deg
+        ):
             self.best_knee_angle = knee_angle
             self.best_knee_timestamp_ms = timestamp_ms
             peak_updated = True
@@ -863,7 +970,9 @@ class ApexShotSegmenter:
     # Missing pose handling
     # ================================================================
 
-    def _handle_missing_pose(self, timestamp_ms: int, decision: Dict[str, Any]) -> Dict[str, Any]:
+    def _handle_missing_pose(
+        self, timestamp_ms: int, decision: Dict[str, Any]
+    ) -> Dict[str, Any]:
         if self.state == self.MONITORING:
             return decision
 
@@ -891,18 +1000,22 @@ class ApexShotSegmenter:
 
             logger.info(
                 "SHOT COMPLETE (pose lost) | start=%s ms | release=%s ms | end=%s ms",
-                start_ts, release_ts, end_ts,
+                start_ts,
+                release_ts,
+                end_ts,
             )
             self.last_shot_end_timestamp_ms = end_ts
             self.reset_for_next_shot()
-            decision.update({
-                "shot_completed": True,
-                "reason": "pose_lost_after_release",
-                "state": self.state,
-                "shot_start_timestamp_ms": start_ts,
-                "release_timestamp_ms": release_ts,
-                "shot_end_timestamp_ms": end_ts,
-            })
+            decision.update(
+                {
+                    "shot_completed": True,
+                    "reason": "pose_lost_after_release",
+                    "state": self.state,
+                    "shot_start_timestamp_ms": start_ts,
+                    "release_timestamp_ms": release_ts,
+                    "shot_end_timestamp_ms": end_ts,
+                }
+            )
             return decision
 
         return decision
@@ -917,7 +1030,9 @@ class ApexShotSegmenter:
             "shot_completed": False,
             "reason": None,
             "state": self.state,
-            "shooting_side": self.locked_shooting_side or self.ascending_locked_side or self.shooting_side,
+            "shooting_side": self.locked_shooting_side
+            or self.ascending_locked_side
+            or self.shooting_side,
             "shot_start_timestamp_ms": self.shot_start_timestamp_ms,
             "release_timestamp_ms": self.release_timestamp_ms,
             "shot_end_timestamp_ms": None,
@@ -939,7 +1054,9 @@ class ApexShotSegmenter:
 
         def p(lm):
             lm_point = landmarks[lm.value]
-            return np.array([lm_point.x, lm_point.y, lm_point.z, lm_point.visibility], dtype=float)
+            return np.array(
+                [lm_point.x, lm_point.y, lm_point.z, lm_point.visibility], dtype=float
+            )
 
         return {
             "left_shoulder": p(pl.LEFT_SHOULDER),

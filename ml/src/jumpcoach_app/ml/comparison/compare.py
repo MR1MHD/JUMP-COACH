@@ -93,13 +93,21 @@ def compare_artifacts(
         baseline_kf = baseline_keyframes.get(keyframe_name, {})
         shot_kf = shot_keyframes.get(keyframe_name, {})
 
-        baseline_angles = baseline_kf.get("angles_deg", {}) if isinstance(baseline_kf, dict) else {}
+        baseline_angles = (
+            baseline_kf.get("angles_deg", {}) if isinstance(baseline_kf, dict) else {}
+        )
         shot_angles = shot_kf.get("angles_deg", {}) if isinstance(shot_kf, dict) else {}
 
-        baseline_landmarks = baseline_kf.get("landmarks", {}) if isinstance(baseline_kf, dict) else {}
-        shot_landmarks = shot_kf.get("landmarks", {}) if isinstance(shot_kf, dict) else {}
+        baseline_landmarks = (
+            baseline_kf.get("landmarks", {}) if isinstance(baseline_kf, dict) else {}
+        )
+        shot_landmarks = (
+            shot_kf.get("landmarks", {}) if isinstance(shot_kf, dict) else {}
+        )
 
-        baseline_ts = baseline_kf.get("timestamp_ms") if isinstance(baseline_kf, dict) else None
+        baseline_ts = (
+            baseline_kf.get("timestamp_ms") if isinstance(baseline_kf, dict) else None
+        )
         shot_ts = shot_kf.get("timestamp_ms") if isinstance(shot_kf, dict) else None
 
         # ── Elbow ───────────────────────────────────────────────────
@@ -156,7 +164,9 @@ def compare_artifacts(
             shooting_knee_abs_deltas.append(float(shooting_knee_cmp["abs_delta"]))
 
         if _is_number(non_shooting_knee_cmp.get("abs_delta")):
-            non_shooting_knee_abs_deltas.append(float(non_shooting_knee_cmp["abs_delta"]))
+            non_shooting_knee_abs_deltas.append(
+                float(non_shooting_knee_cmp["abs_delta"])
+            )
 
         if _is_number(wrist_cmp.get("distance")):
             wrist_abs_deltas.append(float(wrist_cmp["distance"]))
@@ -165,14 +175,22 @@ def compare_artifacts(
             shooting_foot_abs_deltas.append(float(shooting_foot_cmp["abs_delta"]))
 
         if _is_number(non_shooting_foot_cmp.get("abs_delta")):
-            non_shooting_foot_abs_deltas.append(float(non_shooting_foot_cmp["abs_delta"]))
+            non_shooting_foot_abs_deltas.append(
+                float(non_shooting_foot_cmp["abs_delta"])
+            )
 
     result["summary"]["shooting_arm_elbow"] = _build_metric_summary(elbow_abs_deltas)
     result["summary"]["shooting_knee"] = _build_metric_summary(shooting_knee_abs_deltas)
-    result["summary"]["non_shooting_knee"] = _build_metric_summary(non_shooting_knee_abs_deltas)
-    result["summary"]["shooting_wrist_position"] = _build_metric_summary(wrist_abs_deltas)
+    result["summary"]["non_shooting_knee"] = _build_metric_summary(
+        non_shooting_knee_abs_deltas
+    )
+    result["summary"]["shooting_wrist_position"] = _build_metric_summary(
+        wrist_abs_deltas
+    )
     result["summary"]["shooting_foot"] = _build_metric_summary(shooting_foot_abs_deltas)
-    result["summary"]["non_shooting_foot"] = _build_metric_summary(non_shooting_foot_abs_deltas)
+    result["summary"]["non_shooting_foot"] = _build_metric_summary(
+        non_shooting_foot_abs_deltas
+    )
 
     return result
 
@@ -180,6 +198,7 @@ def compare_artifacts(
 # ----------------------------------------------------------------------
 # Comparison helpers
 # ----------------------------------------------------------------------
+
 
 def _compare_angle(
     baseline_value: Any,
@@ -257,7 +276,7 @@ def _compare_shooting_wrist_position(
             "baseline": {"dx": baseline_dx, "dy": baseline_dy},
             "shot": {"dx": shot_dx, "dy": shot_dy},
             "delta": {"dx": delta_dx, "dy": delta_dy},
-            "distance": math.sqrt(delta_dx ** 2 + delta_dy ** 2),
+            "distance": math.sqrt(delta_dx**2 + delta_dy**2),
         }
 
     # Absolute xy mode
@@ -283,13 +302,14 @@ def _compare_shooting_wrist_position(
         "baseline": {"x": bx, "y": by},
         "shot": {"x": sx, "y": sy},
         "delta": {"x": dx, "y": dy},
-        "distance": math.sqrt(dx ** 2 + dy ** 2),
+        "distance": math.sqrt(dx**2 + dy**2),
     }
 
 
 # ----------------------------------------------------------------------
 # Artifact helpers
 # ----------------------------------------------------------------------
+
 
 def _get_keyframes_container(artifact: Dict[str, Any]) -> Dict[str, Any]:
     if not isinstance(artifact, dict):
@@ -315,8 +335,12 @@ def _determine_shooting_side_from_artifact(artifact: Dict[str, Any]) -> str:
         if not isinstance(kf, dict):
             continue
 
-        angles = kf.get("angles_deg", {}) if isinstance(kf.get("angles_deg"), dict) else {}
-        landmarks = kf.get("landmarks", {}) if isinstance(kf.get("landmarks"), dict) else {}
+        angles = (
+            kf.get("angles_deg", {}) if isinstance(kf.get("angles_deg"), dict) else {}
+        )
+        landmarks = (
+            kf.get("landmarks", {}) if isinstance(kf.get("landmarks"), dict) else {}
+        )
 
         if _is_number(angles.get("left_elbow_flexion")):
             left_score += 2.0
@@ -344,6 +368,7 @@ def _landmark_visibility(lm: Any) -> float:
 # ----------------------------------------------------------------------
 # Summary helpers
 # ----------------------------------------------------------------------
+
 
 def _empty_keyframe_comparison() -> Dict[str, Any]:
     return {
@@ -395,6 +420,7 @@ def _build_metric_summary(abs_deltas) -> Dict[str, Any]:
 # ----------------------------------------------------------------------
 # Type helpers
 # ----------------------------------------------------------------------
+
 
 def _to_float_or_none(value: Any) -> Optional[float]:
     try:
