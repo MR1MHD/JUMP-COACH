@@ -105,7 +105,6 @@ def _copy_selected_landmarks(src_landmarks: dict) -> dict:
 
 
 def _find_nearest_timestamp_index(frames: List[Dict[str, Any]], target_ts: int) -> int:
-
     best_idx = 0
     best_diff = float("inf")
 
@@ -132,7 +131,6 @@ def _find_nearest_timestamp_index(frames: List[Dict[str, Any]], target_ts: int) 
 def build_shot_artifact(
     shot_frames: List[Dict[str, Any]], config: Dict[str, Any]
 ) -> Dict[str, Any]:
-
     start_ts = time.time()
 
     if not isinstance(shot_frames, list) or len(shot_frames) == 0:

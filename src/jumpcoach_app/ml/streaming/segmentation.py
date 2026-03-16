@@ -444,7 +444,6 @@ class ApexShotSegmenter:
         wrist_above_shoulder: bool,
         decision: Dict[str, Any],
     ) -> Dict[str, Any]:
-
         # ── Reset gate (only after a completed shot) ────────────────
         if self.awaiting_reset_after_shot:
             wrist_below = (
@@ -532,7 +531,6 @@ class ApexShotSegmenter:
         wrist_above_shoulder: bool,
         decision: Dict[str, Any],
     ) -> Dict[str, Any]:
-
         # Force side consistency
         side = self.ascending_locked_side or side
 
@@ -712,7 +710,6 @@ class ApexShotSegmenter:
         wrist_minus_shoulder: float,
         decision: Dict[str, Any],
     ) -> Dict[str, Any]:
-
         tracking_elapsed = (
             timestamp_ms - self.release_timestamp_ms
             if self.release_timestamp_ms is not None

@@ -60,7 +60,6 @@ def run_baseline_mode(args, logger):
 
 
 def main():
-
     # Set-up logger
     # Write all runs to a single log file next to this script
     log_filename = str(Path(__file__).with_name("run.log"))
