@@ -6,7 +6,7 @@ on:
     branches: [ "main" ]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   lint:
@@ -29,8 +29,13 @@ jobs:
       - name: Run Ruff Lint
         run: ruff check scripts src
 
-      - name: Run Ruff Format Check
-        run: ruff format --check scripts src
+      - name: Run Ruff Format
+        run: ruff format scripts src
 
+      - name: Commit formatting fixes
+        run: |
+          git config --global user.name "github-actions"
+          git config --global user.email "github-actions@github.com"
+          git diff --quiet || (git add . && git commit -m "Auto fix ruff formatting" && git push)
          
 
