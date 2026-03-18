@@ -30,7 +30,7 @@ def healthcheck():
     return {"status": "True"}
 
 
-@router.post("/baselines")
+@router.post("/baselines/create")
 async def create_baseline(file: UploadFile = File(...)):
     """
     Receive a video from the frontend, run the baseline creation pipeline,
