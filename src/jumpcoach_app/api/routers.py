@@ -30,8 +30,8 @@ def healthcheck():
     return {"status": "True"}
 
 
-@router.post("/build_baseline")
-async def process_video(file: UploadFile = File(...)):
+@router.post("/baselines")
+async def create_baseline(file: UploadFile = File(...)):
     """
     Receive a video from the frontend, run the baseline creation pipeline,
     and store the result as the active baseline for live comparison.
@@ -80,8 +80,8 @@ async def process_video(file: UploadFile = File(...)):
                 pass
 
 
-@router.post("/load_baseline")
-async def load_baseline(file: UploadFile = File(...)):
+@router.post("/baselines/load")
+async def set_active_baseline(file: UploadFile = File(...)):
     """
     Load a previously created baseline JSON artifact and set it as
     the active baseline for live comparison.
@@ -121,7 +121,7 @@ async def load_baseline(file: UploadFile = File(...)):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.get("/active_baseline")
+@router.get("/baselines/active")
 def get_active_baseline():
     """
     Check whether an active baseline is loaded and return its metadata.
