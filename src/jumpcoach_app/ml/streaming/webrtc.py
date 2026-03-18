@@ -1,6 +1,7 @@
 """
 Business logic for WebRTC stream processing.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -30,9 +31,9 @@ class LiveFrameNormalizer:
     def __init__(self, config: Dict[str, Any]) -> None:
         """
         Initialize the normalizer with pipeline configuration.
-        
+
         Args:
-            config: A dictionary containing pipeline configuration values such as 
+            config: A dictionary containing pipeline configuration values such as
                     'fps', 'stream_resize_width', and 'stream_normalize_fps'.
         """
         self.target_fps = max(1, int(config.get("fps", 30)))
@@ -51,11 +52,11 @@ class LiveFrameNormalizer:
     ) -> Optional[Dict[str, Any]]:
         """
         Process a single incoming frame, resize it, and align its timestamp.
-        
+
         Args:
             image_bgr: The incoming video frame in BGR format.
             source_timestamp_ms: The optional source timestamp in milliseconds.
-            
+
         Returns:
             A dictionary containing the normalized timestamp and image, or None
             if the frame should be dropped to maintain the target FPS.
@@ -88,12 +89,12 @@ class LiveFrameNormalizer:
     def _get_relative_source_ms(self, source_timestamp_ms: Optional[float]) -> float:
         """
         Calculate the relative temporal offset of a frame from the start of the stream.
-        
+
         Falls back to local machine monotonic time if frames lack source timestamps.
-        
+
         Args:
             source_timestamp_ms: The frame's original timestamp in ms if available.
-            
+
         Returns:
             The relative duration in milliseconds since the stream started.
         """
@@ -113,10 +114,10 @@ class LiveFrameNormalizer:
     def _resize_to_target_width(self, image_bgr):
         """
         Resize the incoming frame to the configured target width while preserving the aspect ratio.
-        
+
         Args:
             image_bgr: The original BGR frame.
-            
+
         Returns:
             The resized BGR frame, or the original frame if no resizing is needed.
         """
@@ -130,7 +131,7 @@ class LiveFrameNormalizer:
         # Calculate the new height while maintaining the original aspect ratio
         scale = self.target_width / float(width)
         target_height = max(2, int(round(height * scale)))
-        
+
         # Forcibly correct the height to be an even number. This is because underlying video stream repackagers for H264/WebRTC often throw alignment segmentation faults when processing oddly dimensioned images
         if target_height % 2 == 1:
             target_height += 1
@@ -149,13 +150,13 @@ class LiveFrameNormalizer:
 def _extract_frame_time_ms(frame) -> Optional[float]:
     """
     Best-effort source timestamp extraction from aiortc / PyAV frames.
-    
+
     Tries multiple methods to parse the presentation timestamp (PTS) and time base
     from the raw media frame.
-    
+
     Args:
         frame: The incoming aiortc media frame.
-        
+
     Returns:
         The frame's timestamp in milliseconds, or None if extraction fails.
     """
@@ -179,9 +180,9 @@ def _extract_frame_time_ms(frame) -> Optional[float]:
 def get_pipeline_config() -> Dict[str, Any]:
     """
     Load and return the shared pipeline config from pipeline_config.json.
-    
+
     Returns:
-        A dictionary representation of the configuration file. Falls back to 
+        A dictionary representation of the configuration file. Falls back to
         an empty dictionary if the file cannot be found.
     """
     import pathlib
@@ -198,7 +199,7 @@ def get_pipeline_config() -> Dict[str, Any]:
 def get_active_baseline() -> Optional[Dict[str, Any]]:
     """
     Import and return the active baseline artifact from baseline_manager.
-    
+
     Returns:
         The latest active baseline artifact JSON data, or None if not available.
     """
@@ -219,14 +220,14 @@ def _process_completed_shot(
     """
     Build shot artifact, compare to baseline, generate feedback.
     This runs in a thread executor to avoid blocking the event loop.
-    
+
     Args:
         shot_frames: The sequence of normalized frames that make up the shot.
         baseline_artifact: The loaded baseline JSON data to compare against.
         config: The globally loaded pipeline configuration.
         shot_id: A unique identifier for the detected shot.
         completed_shot: The complete shot metadata directly from the session analyzer.
-        
+
     Returns:
         A dictionary representing the shot feedback message ready to be sent
         over the WebRTC data channel.
@@ -290,11 +291,11 @@ async def process_video_track(
     """
     Process incoming video frames through the full pipeline:
     frame → normalization → segmentation → shot_artifact → compare → feedback
-    
+
     This continuously reads from the track and drives the core ML logic for a session.
     It builds a session analyzer, forwards grouped frames to the background executor
     for comparison, and sends JSON messages via the WebRTC data channel.
-    
+
     Args:
         track: The incoming video MediaStreamTrack.
         pc: The active WebRTC peer connection.
