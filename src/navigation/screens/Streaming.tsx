@@ -48,6 +48,7 @@ export function LiveStreaming() {
     scores: null,
   });
   const [latestFeedback, setLatestFeedback] = useState("");
+  const [usingTTS, setUsingTTS] = useState(true);
 
   const initializeCamera = async () => {
     try {
@@ -70,34 +71,38 @@ export function LiveStreaming() {
   };
 
   useEffect(() => {
-    Tts.setDefaultLanguage("en-US");
-    Tts.setDefaultRate(0.5);
-    Tts.setDefaultPitch(1.0);
+    if(usingTTS){
+      Tts.setDefaultLanguage("en-US");
+      Tts.setDefaultRate(0.5);
+      Tts.setDefaultPitch(1.0);
 
-    Tts.getInitStatus()
-      .then(() => {
-        console.log("TTS engine ready");
-      })
-      .catch((err) => {
-        if (err.code === "no_engine") {
-          console.log("No TTS engine");
-          Tts.requestInstallEngine();
-        }
+      Tts.getInitStatus()
+        .then(() => {
+          console.log("TTS engine ready");
+        })
+        .catch((err) => {
+          if (err.code === "no_engine") {
+            console.log("No TTS engine");
+            Tts.requestInstallEngine();
+          }
+        });
+
+      Tts.addEventListener("tts-finish", (event) => {
+        console.log("TTS finished:", event);
       });
-
-    Tts.addEventListener("tts-finish", (event) => {
-      console.log("TTS finished:", event);
-    });
-    Tts.addEventListener("tts-error", (event) => {
-      console.log("TTS error:", event);
-    });
+      Tts.addEventListener("tts-error", (event) => {
+        console.log("TTS error:", event);
+      });
+    }
 
     initializeCamera();
 
     return () => {
-      Tts.removeAllListeners("tts-finish");
-      Tts.removeAllListeners("tts-error");
-      Tts.stop();
+      if (usingTTS) {
+        Tts.removeAllListeners("tts-finish");
+        Tts.removeAllListeners("tts-error");
+        Tts.stop();
+      }
     };
   }, []);
 
@@ -230,7 +235,9 @@ export function LiveStreaming() {
 
       setStreaming(false);
       setLatestFeedback("");
-      Tts.stop();
+      if (usingTTS){
+        Tts.stop();
+      }
 
       if (localStreamRef.current) {
         localStreamRef.current
@@ -339,7 +346,7 @@ export function LiveStreaming() {
           console.log("Received feedback from backend:", data);
 
           // Only speak shot feedback, not session summaries
-          if (data.type === "shot_feedback") {
+          if (data.type === "shot_feedback" && usingTTS) {
             speakFeedback(data);
           }
         } catch (error) {
