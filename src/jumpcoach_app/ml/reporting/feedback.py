@@ -186,9 +186,9 @@ def _check_elbow(
         return
 
     if delta > 0:
-        msg = f"At {phase}, tuck your elbow in. {abs_delta:.0f}° too wide."
+        msg = f"At {phase}, tuck your elbow in, it is too wide."
     else:
-        msg = f"At {phase}, extend your elbow more. {abs_delta:.0f}° too tight."
+        msg = f"At {phase}, extend your elbow more, it is too tight."
 
     items.append(_make_item(phase, "elbow", abs_delta, ELBOW_THRESHOLD_DEG, msg))
 
@@ -216,9 +216,9 @@ def _check_knees(
             continue
 
         if delta < 0:
-            msg = f"At {phase}, drive up more. {label} {abs_delta:.0f}° too bent."
+            msg = f"At {phase}, drive up more. {label} too bent."
         else:
-            msg = f"At {phase}, bend your {label} more. {abs_delta:.0f}° too straight."
+            msg = f"At {phase}, bend your {label} more, it is too straight."
 
         items.append(_make_item(phase, category, abs_delta, KNEE_THRESHOLD_DEG, msg))
 
@@ -289,10 +289,10 @@ def _check_feet(
             continue
 
         if delta > 0:
-            msg = f"At {phase}, square up your {label}. {abs_delta:.0f}° too far out."
+            msg = f"At {phase}, square up your {label}, it is pointed too far out."
         else:
             msg = (
-                f"At {phase}, open your {label} slightly. {abs_delta:.0f}° too far in."
+                f"At {phase}, open your {label} slightly, it is pointed too far in."
             )
 
         items.append(_make_item(phase, category, abs_delta, FOOT_THRESHOLD_DEG, msg))
