@@ -1,5 +1,5 @@
 """
-API routes for sending feedback to the frontend.
+API routes for feedback retrieval and session summaries.
 """
 
 from pathlib import Path
@@ -13,7 +13,6 @@ def get_feedback_log():
     """
     Read and return the contents of the feedback log file.
     """
-    # Navigate from src/jumpcoach_app/api/feedback.py to the project root
     project_root = Path(__file__).resolve().parents[3]
     log_path = project_root / "outputs" / "feedback_log.txt"
 
@@ -30,28 +29,34 @@ def get_feedback_log():
         )
 
 
-# this is the get_feedback_log based on logid
-"""
-def get_feedback_log(logid: str = Query(..., description="The ID of the feedback log to retrieve")):
-"""
-# Read and return the contents of the feedback log file based on logid.
-"""
-    # Navigate from src/jumpcoach_app/api/feedback.py to the project root
-    project_root = Path(__file__).resolve().parents[3]
-    
-    # Simply sanitize the ID to prevent path traversal attacks (e.g. logid="../../etc")
-    safe_logid = "".join(c for c in logid if c.isalnum() or c in ("-", "_"))
-    log_filename = f"feedback_log_{safe_logid}.txt"
-    
-    log_path = project_root / "outputs" / log_filename
-    
-    if not log_path.exists():
-        return {"log_content": f"No feedback log found for id: {safe_logid}"}
-        
-    try:
-        with open(log_path, "r", encoding="utf-8") as f:
-            content = f.read()
-        return {"log_content": content}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to read log file: {str(e)}")
-"""
+@router.get("/feedback/summary")
+def get_session_summary():
+    """
+    Generate and return a summary of the most recent streaming session.
+
+    Returns percentage scores for:
+    - overall_score: average of the three sub-scores
+    - shot_accuracy: average accuracy across all metrics, all keyframes, all shots
+    - elbow_alignment: average elbow accuracy across all keyframes, all shots
+    - follow_through: average accuracy of all metrics at follow-through, all shots
+
+    Should be called by the frontend after the stream has ended.
+    """
+    from jumpcoach_app.ml.streaming.webrtc import get_latest_session_store
+    from jumpcoach_app.ml.reporting.session_summary import compute_session_scores
+
+    session_store = get_latest_session_store()
+
+    if not session_store.get("session_complete", False):
+        return {
+            "ready": False,
+            "message": "No completed session available yet.",
+            "scores": None,
+        }
+
+    scores = compute_session_scores(session_store)
+
+    return {
+        "ready": True,
+        "scores": scores,
+    }

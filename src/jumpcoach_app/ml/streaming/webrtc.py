@@ -21,6 +21,22 @@ logger = logging.getLogger(__name__)
 feedback_logger = logging.getLogger("feedback_logger")
 
 
+# ── Session feedback store ──────────────────────────────────────────
+# Persists after the stream ends so the summary endpoint can access it.
+# Overwritten at the start of each new streaming session.
+
+latest_session_store: Dict[str, Any] = {
+    "total_shots_detected": 0,
+    "shots": [],
+    "session_complete": False,
+}
+
+
+def get_latest_session_store() -> Dict[str, Any]:
+    """Return the latest session's accumulated feedback data."""
+    return latest_session_store
+
+
 class LiveFrameNormalizer:
     """
     Normalize an incoming live/WebRTC frame stream so the backend sees
@@ -152,9 +168,9 @@ def _process_completed_shot(
     This runs in a thread executor to avoid blocking the event loop.
 
     Returns a dict with:
-    - "tts_feedback": prioritized list (max 1 per phase, for data channel / TTS)
-    - "all_feedback": complete structured feedback list (for session accumulation)
-    - plus shot metadata
+    - "feedback": prioritized TTS messages (max 1 per phase)
+    - "all_feedback": complete structured feedback list
+    - "comparison": per-keyframe comparison data (for session scoring)
     """
     from jumpcoach_app.ml.pipeline.shot_artifact import build_shot_artifact
     from jumpcoach_app.ml.comparison.compare import compare_artifacts
@@ -173,13 +189,9 @@ def _process_completed_shot(
         shot_artifact=shot_artifact,
     )
 
-    # Generate all structured feedback items
     all_structured = generate_feedback_structured(comparison)
-
-    # Pick the single most important item per phase for TTS
     prioritized = prioritize_feedback(all_structured, max_per_phase=1)
 
-    # Extract message strings for the data channel payload
     tts_messages = [item["message"] for item in prioritized]
     all_messages = [item["message"] for item in all_structured]
 
@@ -188,10 +200,9 @@ def _process_completed_shot(
         "shot_id": shot_id,
         "start_timestamp_ms": completed_shot.get("start_timestamp_ms"),
         "end_timestamp_ms": completed_shot.get("end_timestamp_ms"),
-        # Only the prioritized subset goes to the frontend for TTS
         "feedback": tts_messages,
-        # Full data stored for session summary (not sent via data channel)
         "all_feedback": all_structured,
+        "comparison": comparison.get("comparison", {}),
         "comparison_summary": comparison.get("summary", {}),
     }
 
@@ -202,7 +213,6 @@ def _process_completed_shot(
         len(prioritized),
     )
 
-    # Log ALL feedback to the feedback log file
     feedback_logger.info("Shot %s", shot_id)
 
     if all_messages:
@@ -228,17 +238,20 @@ async def process_video_track(
     config: Dict[str, Any],
 ) -> None:
     """
-    Process incoming video frames through the full pipeline:
-    frame -> normalization -> segmentation -> shot_artifact -> compare -> feedback
-
-    Accumulates all feedback from every shot in the session so it can be
-    included in the session summary for the frontend summary endpoint.
+    Process incoming video frames through the full pipeline.
+    Accumulates all feedback and comparison data in the module-level session store.
     """
+    global latest_session_store
+
+    # Reset store for new session
+    latest_session_store = {
+        "total_shots_detected": 0,
+        "shots": [],
+        "session_complete": False,
+    }
+
     session = PracticeSessionAnalyzer(config=config)
     normalizer = LiveFrameNormalizer(config=config)
-
-    # Accumulate all feedback across the session for the summary
-    session_feedback_store: List[Dict[str, Any]] = []
 
     logger.info("Starting live video processing pipeline.")
 
@@ -282,17 +295,15 @@ async def process_video_track(
                 completed_shot,
             )
 
-            # Store full feedback for session summary
-            session_feedback_store.append(
-                {
-                    "shot_id": result["shot_id"],
-                    "all_feedback": result.get("all_feedback", []),
-                    "tts_feedback": result.get("feedback", []),
-                }
-            )
+            # Accumulate in session store (includes comparison data for scoring)
+            latest_session_store["shots"].append({
+                "shot_id": result["shot_id"],
+                "all_feedback": result.get("all_feedback", []),
+                "tts_feedback": result.get("feedback", []),
+                "comparison": result.get("comparison", {}),
+            })
 
-            # Send ONLY the prioritized TTS feedback via data channel
-            # (strip all_feedback from the data channel message to keep it small)
+            # Send only prioritized TTS feedback via data channel
             channel_message = {
                 "type": result["type"],
                 "shot_id": result["shot_id"],
@@ -325,6 +336,10 @@ async def process_video_track(
         session_summary = session.finalize_session()
         total_detected = session_summary.get("total_shots_detected", 0)
 
+        # Finalize the session store
+        latest_session_store["total_shots_detected"] = total_detected
+        latest_session_store["session_complete"] = True
+
         logger.info(
             "Stream session finalized. total_shots_detected=%s",
             total_detected,
@@ -335,7 +350,6 @@ async def process_video_track(
         )
         feedback_logger.info("======================================")
 
-        # Send session summary with accumulated feedback via data channel
         channel = feedback_channel.get("channel")
         if channel is not None and channel.readyState == "open":
             try:
@@ -344,7 +358,6 @@ async def process_video_track(
                         "type": "session_summary",
                         "total_shots_detected": total_detected,
                         "session_complete": True,
-                        "session_feedback": session_feedback_store,
                     },
                     default=str,
                 )
