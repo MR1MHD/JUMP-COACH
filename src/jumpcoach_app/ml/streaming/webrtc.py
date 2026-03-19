@@ -296,12 +296,14 @@ async def process_video_track(
             )
 
             # Accumulate in session store (includes comparison data for scoring)
-            latest_session_store["shots"].append({
-                "shot_id": result["shot_id"],
-                "all_feedback": result.get("all_feedback", []),
-                "tts_feedback": result.get("feedback", []),
-                "comparison": result.get("comparison", {}),
-            })
+            latest_session_store["shots"].append(
+                {
+                    "shot_id": result["shot_id"],
+                    "all_feedback": result.get("all_feedback", []),
+                    "tts_feedback": result.get("feedback", []),
+                    "comparison": result.get("comparison", {}),
+                }
+            )
 
             # Send only prioritized TTS feedback via data channel
             channel_message = {

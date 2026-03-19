@@ -21,9 +21,9 @@ logger = logging.getLogger(__name__)
 # These define what deviation = 0% accuracy. Anything beyond this is
 # clamped to 0%. A 0° deviation = 100% accuracy.
 
-ANGLE_MAX_DEV = 45.0       # degrees — for elbow, knee
-FOOT_MAX_DEV = 30.0        # degrees — for foot orientation
-WRIST_MAX_DEV = 0.15       # normalized coords — for wrist distance
+ANGLE_MAX_DEV = 45.0  # degrees — for elbow, knee
+FOOT_MAX_DEV = 30.0  # degrees — for foot orientation
+WRIST_MAX_DEV = 0.15  # normalized coords — for wrist distance
 
 KEYFRAMES = ("set_point", "release_point", "follow_through")
 
@@ -106,9 +106,11 @@ def compute_session_scores(session_store: Dict[str, Any]) -> Dict[str, Any]:
         }
 
     # Accumulators
-    all_accuracies: List[float] = []           # every metric, every keyframe, every shot
-    elbow_accuracies: List[float] = []         # elbow only, all keyframes, all shots
-    follow_through_accuracies: List[float] = []  # all metrics, follow_through only, all shots
+    all_accuracies: List[float] = []  # every metric, every keyframe, every shot
+    elbow_accuracies: List[float] = []  # elbow only, all keyframes, all shots
+    follow_through_accuracies: List[
+        float
+    ] = []  # all metrics, follow_through only, all shots
 
     all_metric_names = list(ANGLE_METRICS.keys()) + [WRIST_METRIC]
 
@@ -144,14 +146,20 @@ def compute_session_scores(session_store: Dict[str, Any]) -> Dict[str, Any]:
     follow_through = _safe_mean(follow_through_accuracies)
 
     # Overall is the average of the three sub-scores
-    sub_scores = [s for s in [shot_accuracy, elbow_alignment, follow_through] if s is not None]
+    sub_scores = [
+        s for s in [shot_accuracy, elbow_alignment, follow_through] if s is not None
+    ]
     overall_score = _safe_mean(sub_scores)
 
     return {
         "overall_score": round(overall_score, 1) if overall_score is not None else None,
         "shot_accuracy": round(shot_accuracy, 1) if shot_accuracy is not None else None,
-        "elbow_alignment": round(elbow_alignment, 1) if elbow_alignment is not None else None,
-        "follow_through": round(follow_through, 1) if follow_through is not None else None,
+        "elbow_alignment": round(elbow_alignment, 1)
+        if elbow_alignment is not None
+        else None,
+        "follow_through": round(follow_through, 1)
+        if follow_through is not None
+        else None,
         "total_shots": total_shots,
     }
 
