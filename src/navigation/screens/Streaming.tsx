@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, } from "react";
+import { useState, useRef, useEffect } from "react";
 import {
   Pressable,
   StyleSheet,
@@ -19,21 +19,17 @@ import {
   registerGlobals,
   MediaStreamTrack,
 } from "react-native-webrtc";
-import Tts from 'react-native-tts'; 
+import Tts from "react-native-tts";
 import { StreamingSummary } from "./StreamingSummary";
 
 registerGlobals();
 
-const API_BASE = "http://192.168.2.121:7999";
-
+const API_BASE = "http://192.168.2.168:7999";
 
 export function LiveStreaming() {
   const [facing, setFacing] = useState<"user" | "environment">("environment");
   const navigation = useNavigation();
-  
-  // pleas note that the summary screen is currently triggered immediately 
-  // after starting the stream for testing purposes.
-  // just switch from false to true .
+
   const [streaming, setStreaming] = useState(false);
   const [isConnecting, setIsConnecting] = useState(false);
   const [seconds, setSeconds] = useState(0);
@@ -44,143 +40,122 @@ export function LiveStreaming() {
   const feedbackChannelRef = useRef<any>(null);
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const localStreamRef = useRef<any>(null);
+  const secondsRef = useRef(0);
+
   const [showSummary, setShowSummary] = useState(false);
+  const [summaryData, setSummaryData] = useState<any>({
+    duration: "00:00",
+    scores: null,
+  });
   const [latestFeedback, setLatestFeedback] = useState("");
 
   const initializeCamera = async () => {
-  try {
-    console.log("Initializing camera preview...");
-    const stream = await mediaDevices.getUserMedia({
-      audio: false,
-      video: {
-        frameRate: 30,
-        facingMode: facing,
-        width: 720,
-        height: 1280,
-      },
-    });
-    localStreamRef.current = stream;
-    setLocalStream(stream);
-    console.log("Camera preview ready.");
-  } catch (error) {
-    console.error("Camera init failed:", error);
-  }
+    try {
+      console.log("Initializing camera preview...");
+      const stream = await mediaDevices.getUserMedia({
+        audio: false,
+        video: {
+          frameRate: 30,
+          facingMode: facing,
+          width: 720,
+          height: 1280,
+        },
+      });
+      localStreamRef.current = stream;
+      setLocalStream(stream);
+      console.log("Camera preview ready.");
+    } catch (error) {
+      console.error("Camera init failed:", error);
+    }
   };
 
-
   useEffect(() => {
-
-    // Initialize TTS for Android
-    Tts.setDefaultLanguage('en-US');
-    Tts.setDefaultRate(0.5);  // change voice speed here
+    Tts.setDefaultLanguage("en-US");
+    Tts.setDefaultRate(0.5);
     Tts.setDefaultPitch(1.0);
 
-    // Check TTS engine status
-    Tts.getInitStatus().then(() => {
-      console.log('TTS engine ready');
-    }).catch((err) => {
-      if (err.code === 'no_engine') {
-        console.log('No TTS engine');
-        Tts.requestInstallEngine();
-      }
-    });
+    Tts.getInitStatus()
+      .then(() => {
+        console.log("TTS engine ready");
+      })
+      .catch((err) => {
+        if (err.code === "no_engine") {
+          console.log("No TTS engine");
+          Tts.requestInstallEngine();
+        }
+      });
 
-    // TTS event listeners
-    Tts.addEventListener('tts-finish', (event) => {
-      console.log('TTS finished:', event);
+    Tts.addEventListener("tts-finish", (event) => {
+      console.log("TTS finished:", event);
     });
-    Tts.addEventListener('tts-error', (event) => {
-      console.log('TTS error:', event);
+    Tts.addEventListener("tts-error", (event) => {
+      console.log("TTS error:", event);
     });
 
     initializeCamera();
 
     return () => {
-      Tts.removeAllListeners('tts-finish');
-      Tts.removeAllListeners('tts-error');
+      Tts.removeAllListeners("tts-finish");
+      Tts.removeAllListeners("tts-error");
       Tts.stop();
     };
   }, []);
 
-  // Parse function
-  const extractFeedbackText = (message: any): string => {
-  console.log('Input:', JSON.stringify(message));
-  
-  try {
-    
-    let input = typeof message === 'string' ? message : JSON.stringify(message);
-    
-    // for now extract everything inside [] brackets
-    let bracketMatch = input.match(/\[(.*?)\]/s);
-    if (bracketMatch) {
-      let bracketText = bracketMatch[1];
-      console.log('BRACKETS FOUND:', bracketText);
-      
-      // from brackets, extract quoted text ""
-      let quoteMatch = bracketText.match(/"([^"]*)"/g);
-      if (quoteMatch) {
-        let finalText = quoteMatch.map(q => q.replace(/"/g, '')).join(' ');
-        console.log('FINAL QUOTES:', finalText);
-        return finalText;
-      }
-      
-      // If no quotes in brackets, return brackets content
-      return bracketText;
-    }
-    
-    return input.trim();
-    
-  } catch (error) {
-    console.error('Extract error:', error);
-    return 'Feedback unavailable';
-  }
-};
-
-  // speak feedback
+  // Speak feedback from the data channel
   const speakFeedback = (data: any) => {
     try {
-      const fullMessage = data.content || data.message || data.text || JSON.stringify(data);
-      const textToSpeak = extractFeedbackText(fullMessage);
-      
-      if (Date.now() - (window as any).lastFeedbackTime < 2000) {
-      return; 
-    }
-    (window as any).lastFeedbackTime = Date.now();
-    
-    console.log('Speaking:', textToSpeak);
-    setLatestFeedback(textToSpeak);
+      // Backend sends { type: "shot_feedback", feedback: ["msg1", "msg2", ...] }
+      const feedbackArray = data.feedback;
+
+      if (!Array.isArray(feedbackArray) || feedbackArray.length === 0) {
+        console.log("No feedback to speak for this shot.");
+        return;
+      }
+
+      // Debounce: skip if we just spoke recently
+      if (Date.now() - ((window as any).lastFeedbackTime || 0) < 2000) {
+        return;
+      }
+      (window as any).lastFeedbackTime = Date.now();
+
+      // Join all prioritized messages into one string
+      const textToSpeak = feedbackArray.join(". ");
+
+      console.log("Speaking:", textToSpeak);
+      setLatestFeedback(textToSpeak);
 
       Tts.stop();
       Tts.speak(textToSpeak);
     } catch (error) {
-      console.error('Speech error:', error);
+      console.error("Speech error:", error);
     }
   };
-  
+
+  // Keep secondsRef in sync for duration capture
+  useEffect(() => {
+    secondsRef.current = seconds;
+  }, [seconds]);
+
   useEffect(() => {
     let interval: NodeJS.Timeout | null = null;
 
     if (streaming) {
-    // Clear any existing interval first
-    if (interval) clearInterval(interval);
-    interval = setInterval(() => {
-      setSeconds((s) => s + 1);
-    }, 1000);
-  } else {
-    setSeconds(0);
-  }
+      if (interval) clearInterval(interval);
+      interval = setInterval(() => {
+        setSeconds((s) => s + 1);
+      }, 1000);
+    } else {
+      setSeconds(0);
+    }
 
-  return () => {
-    if (interval) clearInterval(interval);
-  };
+    return () => {
+      if (interval) clearInterval(interval);
+    };
   }, [streaming]);
 
   const pulse = useRef(new Animated.Value(1)).current;
   useEffect(() => {
-    let animation: Animated.CompositeAnimation | null = null;
-
     if (streaming) {
-
       pulse.stopAnimation();
 
       Animated.loop(
@@ -195,79 +170,123 @@ export function LiveStreaming() {
             duration: 600,
             useNativeDriver: true,
           }),
-        ]),
+        ])
       ).start();
     } else {
       pulse.stopAnimation();
       pulse.setValue(1);
     }
-
   }, [streaming]);
 
-  const waitForIceGatheringComplete = async (
+  const waitForIceCandidates = (
     pc: RTCPeerConnection,
-    timeoutMs: number = 10000,
+    timeoutMs: number = 3000
   ): Promise<void> => {
-    const startedAt = Date.now();
-
-    while (pc.iceGatheringState !== "complete") {
-      if (Date.now() - startedAt > timeoutMs) {
-        throw new Error("Timed out waiting for ICE gathering to complete.");
+    return new Promise((resolve) => {
+      if (pc.iceGatheringState === "complete") {
+        resolve();
+        return;
       }
-      await new Promise((resolve) => setTimeout(resolve, 100));
+
+      let resolved = false;
+      const done = () => {
+        if (!resolved) {
+          resolved = true;
+          resolve();
+        }
+      };
+
+      (pc as any).onicegatheringstatechange = () => {
+        console.log("ICE gathering state:", pc.iceGatheringState);
+        if (pc.iceGatheringState === "complete") {
+          done();
+        }
+      };
+
+      setTimeout(done, timeoutMs);
+    });
+  };
+
+  const fetchSummary = async (): Promise<any> => {
+    try {
+      const res = await fetch(`${API_BASE}/api/v1/feedback/summary`);
+      if (!res.ok) {
+        console.warn("Summary fetch failed:", res.status);
+        return null;
+      }
+      const data = await res.json();
+      console.log("Summary response:", data);
+      return data.ready ? data.scores : null;
+    } catch (e) {
+      console.warn("Failed to fetch summary:", e);
+      return null;
     }
   };
 
   const stopStreaming = async () => {
-  try {
-    
-    setStreaming(false);  
-    setLatestFeedback("");
-    setShowSummary(true); 
-    Tts.stop();
-    
-    
-    if (localStreamRef.current) {
-      localStreamRef.current.getTracks().forEach((track: MediaStreamTrack) => {
-        track.stop();
-      });
-      localStreamRef.current = null;
-      setLocalStream(null);
-    }
-    
-    if (pcRef.current) {
-      pcRef.current.getSenders().forEach((sender) => {
-        try { sender.track?.stop(); } catch {}
-      });
-      pcRef.current.close();
-      pcRef.current = null;
-    }
+    try {
+      // Capture duration before seconds resets to 0
+      const capturedDuration = formatTime(secondsRef.current);
 
-    
-    setTimeout(async () => {
-      try {
-        console.log("Restarting camera...");
-        await initializeCamera();
-      } catch (e) {
-        console.log("Camera restart failed");
-        setTimeout(initializeCamera, 1000);
+      setStreaming(false);
+      setLatestFeedback("");
+      Tts.stop();
+
+      if (localStreamRef.current) {
+        localStreamRef.current
+          .getTracks()
+          .forEach((track: MediaStreamTrack) => {
+            track.stop();
+          });
+        localStreamRef.current = null;
+        setLocalStream(null);
       }
-    }, 100);
 
-  } catch (error) {
-    console.warn("Stop failed:", error);
-  }
-};
+      if (pcRef.current) {
+        pcRef.current.getSenders().forEach((sender) => {
+          try {
+            sender.track?.stop();
+          } catch {}
+        });
+        pcRef.current.close();
+        pcRef.current = null;
+      }
+
+      // Give the backend time to finalize the session
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+
+      // Fetch the summary scores
+      const scores = await fetchSummary();
+
+      setSummaryData({
+        duration: capturedDuration,
+        scores: scores,
+      });
+      setShowSummary(true);
+
+      // Restart camera for potential new session
+      setTimeout(async () => {
+        try {
+          console.log("Restarting camera...");
+          await initializeCamera();
+        } catch (e) {
+          console.log("Camera restart failed");
+          setTimeout(initializeCamera, 1000);
+        }
+      }, 100);
+    } catch (error) {
+      console.warn("Stop failed:", error);
+    }
+  };
 
   const startStreaming = async () => {
     try {
-      
       if (!localStreamRef.current) {
-         throw new Error("No camera stream available. Check permissions.");
+        throw new Error("No camera stream available. Check permissions.");
       }
-      
+
       const pc = new RTCPeerConnection({
-        iceServers: [],
+        iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
       });
 
       pcRef.current = pc;
@@ -291,10 +310,12 @@ export function LiveStreaming() {
         console.log("ICE gathering state changed:", pc.iceGatheringState);
       };
 
-      localStreamRef.current.getTracks().forEach((track: MediaStreamTrack) => {
-        console.log("Adding local track:", track.kind);
-        pc.addTrack(track, localStreamRef.current);
-      });
+      localStreamRef.current
+        .getTracks()
+        .forEach((track: MediaStreamTrack) => {
+          console.log("Adding local track:", track.kind);
+          pc.addTrack(track, localStreamRef.current);
+        });
 
       // Create feedback data channel
       const feedbackChannel = pc.createDataChannel("feedback");
@@ -310,34 +331,33 @@ export function LiveStreaming() {
         console.error("Feedback data channel error:", error);
       };
       (feedbackChannel as any).onmessage = (event: any) => {
-        const data = JSON.parse(event.data);
-        console.log("Received message from backend:", data);
-      };
-
-
-      (feedbackChannel as any).onmessage = (event: any) => {
         try {
-          const data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
+          const data =
+            typeof event.data === "string"
+              ? JSON.parse(event.data)
+              : event.data;
           console.log("Received feedback from backend:", data);
-          
-          // tts playback
-          speakFeedback(data);
-          
+
+          // Only speak shot feedback, not session summaries
+          if (data.type === "shot_feedback") {
+            speakFeedback(data);
+          }
         } catch (error) {
           console.error("Error parsing feedback:", error, event.data);
         }
       };
-
 
       console.log("Creating WebRTC offer...");
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
 
       setStatusMessage("Gathering network info…");
-      await waitForIceGatheringComplete(pc);
+      await waitForIceCandidates(pc, 3000);
 
       if (!pc.localDescription) {
-        throw new Error("Local description is null after setLocalDescription.");
+        throw new Error(
+          "Local description is null after setLocalDescription."
+        );
       }
 
       const payload = {
@@ -345,10 +365,13 @@ export function LiveStreaming() {
         type: pc.localDescription.type,
       };
 
-      console.log("Sending offer to backend:", `${API_BASE}/api/v1/offer`);
+      console.log(
+        "Sending offer to backend:",
+        `${API_BASE}/api/v1/streams/offer`
+      );
 
       setStatusMessage("Connecting to server…");
-      const res = await fetch(`${API_BASE}/api/v1/offer`, {
+      const res = await fetch(`${API_BASE}/api/v1/streams/offer`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -357,8 +380,6 @@ export function LiveStreaming() {
       });
 
       console.log("Offer response status:", res.status);
-      
-      const resText = await res.text();
 
       if (!res.ok) {
         const errorText = await res.text();
@@ -374,7 +395,7 @@ export function LiveStreaming() {
         new RTCSessionDescription({
           sdp: answer.sdp,
           type: answer.type,
-        }),
+        })
       );
 
       console.log("Remote description applied successfully.");
@@ -387,7 +408,8 @@ export function LiveStreaming() {
 
       let message = "Could not start live session. Please try again.";
       if (error?.message?.includes("Timed out")) {
-        message = "Network is slow. Please check your connection and try again.";
+        message =
+          "Network is slow. Please check your connection and try again.";
       } else if (
         error?.message?.includes("NotAllowedError") ||
         error?.message?.includes("permission")
@@ -418,7 +440,7 @@ export function LiveStreaming() {
   function toggleCameraFacing() {
     if (streaming) return;
     setFacing((current) =>
-      current === "environment" ? "user" : "environment",
+      current === "environment" ? "user" : "environment"
     );
   }
 
@@ -435,7 +457,11 @@ export function LiveStreaming() {
       <View style={styles.timerContainer}>
         <View style={styles.redDot} />
         <Text style={styles.timerText}>
-          {streaming ? formatTime(seconds) : isConnecting ? "Connecting…" : "00:00"}
+          {streaming
+            ? formatTime(seconds)
+            : isConnecting
+              ? "Connecting…"
+              : "00:00"}
         </Text>
       </View>
     );
@@ -488,7 +514,7 @@ export function LiveStreaming() {
       {statusBanner()}
 
       <View style={styles.controls}>
-        <Pressable 
+        <Pressable
           android_disableSound={true}
           onPress={() => navigation.goBack()}
           disabled={isBusy}
@@ -499,7 +525,7 @@ export function LiveStreaming() {
         </Pressable>
 
         <Animated.View style={{ transform: [{ scale: pulse }] }}>
-          <Pressable android_disableSound={true}> 
+          <Pressable android_disableSound={true}>
             <TouchableOpacity
               style={styles.recordButton}
               onPress={toggleStreaming}
@@ -526,10 +552,9 @@ export function LiveStreaming() {
 
       <StreamingSummary
         visible={showSummary}
-        data={{ duration: formatTime(seconds) }}
+        data={summaryData}
         onClose={() => setShowSummary(false)}
-      />       
-      
+      />
     </SafeAreaView>
   );
 }

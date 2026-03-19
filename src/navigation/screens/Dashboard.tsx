@@ -75,24 +75,24 @@ export function Dashboard() {
     try {
       const response = await fetch(uriVid);
       if (!response.ok) throw new Error("Could not read video file.");
-      const blob = await response.blob();
+      //const blob = await response.blob();
 
       const filename = `videos/${user.uid}/${Date.now()}.mp4`;
-      const storageRef = ref(storage, filename);
+      //const storageRef = ref(storage, filename);
 
-      setStatusMessage("Uploading to cloud…");
+      // setStatusMessage("Uploading to cloud…");
 
-      const uploadTask = await uploadBytesResumable(storageRef, blob);
-      const downloadURL = await getDownloadURL(uploadTask.ref);
+      // const uploadTask = await uploadBytesResumable(storageRef, blob);
+      // const downloadURL = await getDownloadURL(uploadTask.ref);
 
-      setStatusMessage("Saving upload info…");
+      // setStatusMessage("Saving upload info…");
 
-      await addDoc(collection(db, "uploads"), {
-        userId: user.uid,
-        videoUrl: downloadURL,
-        createdAt: serverTimestamp(),
-        type: "form_check",
-      });
+      // await addDoc(collection(db, "uploads"), {
+      //   userId: user.uid,
+      //   videoUrl: downloadURL,
+      //   createdAt: serverTimestamp(),
+      //   type: "form_check",
+      // });
 
       setStatusMessage("Sending to analysis server…");
 
@@ -104,7 +104,7 @@ export function Dashboard() {
       } as any);
 
       const res = await fetch(
-        "http://192.168.2.121:7999/api/v1/build_baseline",
+        "http://192.168.2.168:7999/api/v1/baselines/create",
         {
           method: "POST",
           body: formdata,
