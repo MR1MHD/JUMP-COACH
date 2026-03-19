@@ -8,17 +8,17 @@ coaching feedback messages.
 
 Design decisions:
 - Uses ABSOLUTE DEGREE THRESHOLDS for angles instead of percentage-based.
-  A 10° elbow deviation is meaningful whether the baseline was 40° or 160°.
-  The old 15% threshold was too sensitive for small angles and too lenient
-  for large ones.
-- Uses a DISTANCE THRESHOLD for wrist position in normalized image
-  coordinates (relative to shoulder).
-- Compares shooting-side and non-shooting-side knees INDEPENDENTLY so a
-  one-sided issue isn't masked by averaging.
-- Includes FOOT ORIENTATION feedback (already computed but previously
-  never surfaced).
-- Messages are phrased as COACHING CUES — telling the player what to
-  adjust, not just what's wrong.
+- Uses a DISTANCE THRESHOLD for wrist position in normalized image coords.
+- Compares shooting-side and non-shooting-side knees INDEPENDENTLY.
+- Includes FOOT ORIENTATION feedback.
+- Messages are phrased as COACHING CUES.
+
+Two output modes:
+- generate_feedback(): returns List[str] — backward compatible, all messages
+- generate_feedback_structured(): returns List[dict] with phase, category,
+  deviation magnitude, and message — used for prioritization
+- prioritize_feedback(): picks the single most important item per phase
+  (max 3 items total) for real-time TTS delivery
 """
 
 from typing import Dict, Any, List
@@ -28,7 +28,6 @@ logger = logging.getLogger(__name__)
 
 KEYFRAMES = ("set_point", "release_point", "follow_through")
 
-# Human-readable names for log/feedback clarity
 KEYFRAME_LABELS = {
     "set_point": "set point",
     "release_point": "release",
@@ -36,16 +35,56 @@ KEYFRAME_LABELS = {
 }
 
 # ── Thresholds (absolute values) ────────────────────────────────────
-# These are fixed biomechanical thresholds in degrees / normalized units.
-# A coach would notice these deviations in real life.
 
-ELBOW_THRESHOLD_DEG = 10.0  # shooting-arm elbow flexion
-KNEE_THRESHOLD_DEG = 12.0  # knee flexion (per leg)
-WRIST_DISTANCE_THRESHOLD = (
-    0.04  # wrist-to-shoulder relative offset (normalized image coords)
-)
-FOOT_THRESHOLD_DEG = 10.0  # foot orientation
+ELBOW_THRESHOLD_DEG = 10.0
+KNEE_THRESHOLD_DEG = 12.0
+WRIST_DISTANCE_THRESHOLD = 0.04
+FOOT_THRESHOLD_DEG = 10.0
 
+# ── Category weights for priority ranking ───────────────────────────
+# When two items in the same phase have similar deviations, the weight
+# breaks the tie. Elbow mechanics matter most for shot accuracy,
+# knee drive for power, wrist for release angle, foot least critical.
+
+CATEGORY_WEIGHTS = {
+    "elbow": 4.0,
+    "shooting_knee": 3.0,
+    "non_shooting_knee": 2.5,
+    "wrist": 2.0,
+    "shooting_foot": 1.0,
+    "non_shooting_foot": 1.0,
+}
+
+
+# ── Structured feedback item ────────────────────────────────────────
+
+def _make_item(
+    phase: str,
+    category: str,
+    deviation: float,
+    threshold: float,
+    message: str,
+) -> Dict[str, Any]:
+    """
+    Build a structured feedback item.
+
+    The priority_score normalizes deviation by threshold and multiplies
+    by category weight, so a 30deg elbow deviation (3x threshold, weight 4)
+    ranks higher than a 15deg knee deviation (1.25x threshold, weight 3).
+    """
+    weight = CATEGORY_WEIGHTS.get(category, 1.0)
+    normalized = deviation / threshold if threshold > 0 else 0.0
+    return {
+        "phase": phase,
+        "category": category,
+        "deviation": round(deviation, 1),
+        "threshold": threshold,
+        "priority_score": round(normalized * weight, 2),
+        "message": message,
+    }
+
+
+# ── Public API ──────────────────────────────────────────────────────
 
 def generate_feedback(comparison_result: Dict[str, Any]) -> List[str]:
     """
@@ -54,7 +93,23 @@ def generate_feedback(comparison_result: Dict[str, Any]) -> List[str]:
     Returns a list of human-readable feedback strings.
     Empty list means the shot matched the baseline well.
     """
-    feedback_messages: List[str] = []
+    items = generate_feedback_structured(comparison_result)
+    return [item["message"] for item in items]
+
+
+def generate_feedback_structured(comparison_result: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """
+    Generate structured coaching feedback from a comparison result.
+
+    Each item contains:
+    - phase: "set point", "release", or "follow-through"
+    - category: "elbow", "shooting_knee", etc.
+    - deviation: absolute deviation value
+    - threshold: the threshold that was exceeded
+    - priority_score: weighted score for ranking
+    - message: human-readable coaching cue
+    """
+    items: List[Dict[str, Any]] = []
 
     comparison = comparison_result.get("comparison", {})
     metadata = comparison_result.get("metadata", {})
@@ -64,29 +119,59 @@ def generate_feedback(comparison_result: Dict[str, Any]) -> List[str]:
         keyframe_data = comparison.get(keyframe_name, {})
         phase = KEYFRAME_LABELS.get(keyframe_name, keyframe_name)
 
-        # ── Shooting-arm elbow ──────────────────────────────────────
-        _check_elbow(keyframe_data, phase, shooting_side, feedback_messages)
+        _check_elbow(keyframe_data, phase, shooting_side, items)
+        _check_knees(keyframe_data, phase, shooting_side, items)
+        _check_wrist(keyframe_data, phase, shooting_side, items)
+        _check_feet(keyframe_data, phase, shooting_side, items)
 
-        # ── Knees (both legs independently) ─────────────────────────
-        _check_knees(keyframe_data, phase, shooting_side, feedback_messages)
+    return items
 
-        # ── Wrist position ──────────────────────────────────────────
-        _check_wrist(keyframe_data, phase, shooting_side, feedback_messages)
 
-        # ── Foot orientation ────────────────────────────────────────
-        _check_feet(keyframe_data, phase, shooting_side, feedback_messages)
+def prioritize_feedback(
+    structured_items: List[Dict[str, Any]],
+    max_per_phase: int = 1,
+) -> List[Dict[str, Any]]:
+    """
+    Pick the most important feedback items for real-time TTS.
 
-    return feedback_messages
+    Selects the highest-priority item per phase (by priority_score),
+    returning at most max_per_phase items per phase (default 1).
+    Result is ordered: set point -> release -> follow-through.
+
+    Returns at most 3 items total (one per phase).
+    """
+    phase_order = ["set point", "release", "follow-through"]
+
+    # Group by phase
+    by_phase: Dict[str, List[Dict[str, Any]]] = {}
+    for item in structured_items:
+        phase = item.get("phase", "")
+        by_phase.setdefault(phase, []).append(item)
+
+    result: List[Dict[str, Any]] = []
+
+    for phase in phase_order:
+        phase_items = by_phase.get(phase, [])
+        if not phase_items:
+            continue
+
+        sorted_items = sorted(
+            phase_items,
+            key=lambda x: x.get("priority_score", 0),
+            reverse=True,
+        )
+        result.extend(sorted_items[:max_per_phase])
+
+    return result
 
 
 # ── Elbow ───────────────────────────────────────────────────────────
-
 
 def _check_elbow(
     keyframe_data: Dict[str, Any],
     phase: str,
     shooting_side: str,
-    messages: List[str],
+    items: List[Dict[str, Any]],
 ) -> None:
     elbow = keyframe_data.get("shooting_arm_elbow", {})
     delta = elbow.get("delta")
@@ -96,33 +181,30 @@ def _check_elbow(
         return
 
     if delta > 0:
-        messages.append(
-            f"At {phase}, your shooting elbow is too flared out "
-            f"({abs_delta:.0f}° wider than your baseline). "
-            f"Try to keep your elbow tucked closer to your body."
+        msg = (
+            f"At {phase}, tuck your elbow in. {abs_delta:.0f}° too wide."
         )
     else:
-        messages.append(
-            f"At {phase}, your shooting elbow is too tight "
-            f"({abs_delta:.0f}° more closed than your baseline). "
-            f"Give your elbow more room to extend."
+        msg = (
+            f"At {phase}, extend your elbow more. {abs_delta:.0f}° too tight."
         )
+
+    items.append(_make_item(phase, "elbow", abs_delta, ELBOW_THRESHOLD_DEG, msg))
 
 
 # ── Knees ───────────────────────────────────────────────────────────
-
 
 def _check_knees(
     keyframe_data: Dict[str, Any],
     phase: str,
     shooting_side: str,
-    messages: List[str],
+    items: List[Dict[str, Any]],
 ) -> None:
     non_shooting_side = "left" if shooting_side == "right" else "right"
 
-    for key, label in [
-        ("shooting_knee", f"{shooting_side} knee"),
-        ("non_shooting_knee", f"{non_shooting_side} knee"),
+    for key, label, category in [
+        ("shooting_knee", f"{shooting_side} knee", "shooting_knee"),
+        ("non_shooting_knee", f"{non_shooting_side} knee", "non_shooting_knee"),
     ]:
         knee = keyframe_data.get(key, {})
         delta = knee.get("delta")
@@ -132,27 +214,24 @@ def _check_knees(
             continue
 
         if delta < 0:
-            messages.append(
-                f"At {phase}, your {label} is too bent "
-                f"({abs_delta:.0f}° more flexed than your baseline). "
-                f"Try to drive up more through your legs."
+            msg = (
+                f"At {phase}, drive up more. {label} {abs_delta:.0f}° too bent."
             )
         else:
-            messages.append(
-                f"At {phase}, your {label} is too straight "
-                f"({abs_delta:.0f}° more extended than your baseline). "
-                f"Use more knee bend to generate power."
+            msg = (
+                f"At {phase}, bend your {label} more. {abs_delta:.0f}° too straight."
             )
+
+        items.append(_make_item(phase, category, abs_delta, KNEE_THRESHOLD_DEG, msg))
 
 
 # ── Wrist position ──────────────────────────────────────────────────
-
 
 def _check_wrist(
     keyframe_data: Dict[str, Any],
     phase: str,
     shooting_side: str,
-    messages: List[str],
+    items: List[Dict[str, Any]],
 ) -> None:
     wrist = keyframe_data.get("shooting_wrist_position", {})
     mode = wrist.get("mode", "relative")
@@ -162,7 +241,6 @@ def _check_wrist(
     if not _is_number(distance) or distance < WRIST_DISTANCE_THRESHOLD:
         return
 
-    # Determine the dominant direction of deviation
     if mode == "relative":
         dx = delta.get("dx")
         dy = delta.get("dy")
@@ -173,50 +251,41 @@ def _check_wrist(
     if not _is_number(dx) or not _is_number(dy):
         return
 
-    # Only report the larger axis to keep feedback focused
     if abs(dx) >= abs(dy):
         if dx > 0:
-            messages.append(
-                f"At {phase}, your shooting hand is shifted too far "
-                f"to the right relative to your shoulder. "
-                f"Center the ball more over your shooting shoulder."
+            msg = (
+                f"At {phase}, center the ball. Hand too far right."
             )
         else:
-            messages.append(
-                f"At {phase}, your shooting hand is shifted too far "
-                f"to the left relative to your shoulder. "
-                f"Center the ball more over your shooting shoulder."
+            msg = (
+                f"At {phase}, center the ball. Hand too far left."
             )
     else:
         if dy > 0:
-            # In image coords, positive dy = lower position
-            messages.append(
-                f"At {phase}, your shooting hand is too low "
-                f"relative to your shoulder compared to your baseline. "
-                f"Bring the ball up higher in your shot pocket."
+            msg = (
+                f"At {phase}, bring the ball up higher."
             )
         else:
-            messages.append(
-                f"At {phase}, your shooting hand is too high "
-                f"relative to your shoulder compared to your baseline. "
-                f"Start the ball a bit lower in your shot pocket."
+            msg = (
+                f"At {phase}, start the ball lower."
             )
+
+    items.append(_make_item(phase, "wrist", float(distance), WRIST_DISTANCE_THRESHOLD, msg))
 
 
 # ── Foot orientation ────────────────────────────────────────────────
-
 
 def _check_feet(
     keyframe_data: Dict[str, Any],
     phase: str,
     shooting_side: str,
-    messages: List[str],
+    items: List[Dict[str, Any]],
 ) -> None:
     non_shooting_side = "left" if shooting_side == "right" else "right"
 
-    for key, label in [
-        ("shooting_foot", f"{shooting_side} foot"),
-        ("non_shooting_foot", f"{non_shooting_side} foot"),
+    for key, label, category in [
+        ("shooting_foot", f"{shooting_side} foot", "shooting_foot"),
+        ("non_shooting_foot", f"{non_shooting_side} foot", "non_shooting_foot"),
     ]:
         foot = keyframe_data.get(key, {})
         delta = foot.get("delta")
@@ -226,21 +295,18 @@ def _check_feet(
             continue
 
         if delta > 0:
-            messages.append(
-                f"At {phase}, your {label} is pointed too far outward "
-                f"({abs_delta:.0f}° from your baseline). "
-                f"Try to square up your stance."
+            msg = (
+                f"At {phase}, square up your {label}. {abs_delta:.0f}° too far out."
             )
         else:
-            messages.append(
-                f"At {phase}, your {label} is pointed too far inward "
-                f"({abs_delta:.0f}° from your baseline). "
-                f"Open your stance slightly."
+            msg = (
+                f"At {phase}, open your {label} slightly. {abs_delta:.0f}° too far in."
             )
+
+        items.append(_make_item(phase, category, abs_delta, FOOT_THRESHOLD_DEG, msg))
 
 
 # ── Helpers ─────────────────────────────────────────────────────────
-
 
 def _is_number(value) -> bool:
     try:
@@ -248,7 +314,6 @@ def _is_number(value) -> bool:
             return False
         v = float(value)
         import math
-
         return not math.isnan(v)
     except Exception:
         return False
