@@ -291,9 +291,7 @@ def _check_feet(
         if delta > 0:
             msg = f"At {phase}, square up your {label}, it is pointed too far out."
         else:
-            msg = (
-                f"At {phase}, open your {label} slightly, it is pointed too far in."
-            )
+            msg = f"At {phase}, open your {label} slightly, it is pointed too far in."
 
         items.append(_make_item(phase, category, abs_delta, FOOT_THRESHOLD_DEG, msg))
 
