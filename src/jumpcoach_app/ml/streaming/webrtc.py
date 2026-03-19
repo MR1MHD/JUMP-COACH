@@ -283,11 +283,13 @@ async def process_video_track(
             )
 
             # Store full feedback for session summary
-            session_feedback_store.append({
-                "shot_id": result["shot_id"],
-                "all_feedback": result.get("all_feedback", []),
-                "tts_feedback": result.get("feedback", []),
-            })
+            session_feedback_store.append(
+                {
+                    "shot_id": result["shot_id"],
+                    "all_feedback": result.get("all_feedback", []),
+                    "tts_feedback": result.get("feedback", []),
+                }
+            )
 
             # Send ONLY the prioritized TTS feedback via data channel
             # (strip all_feedback from the data channel message to keep it small)

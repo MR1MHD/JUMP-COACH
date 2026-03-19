@@ -58,6 +58,7 @@ CATEGORY_WEIGHTS = {
 
 # ── Structured feedback item ────────────────────────────────────────
 
+
 def _make_item(
     phase: str,
     category: str,
@@ -86,6 +87,7 @@ def _make_item(
 
 # ── Public API ──────────────────────────────────────────────────────
 
+
 def generate_feedback(comparison_result: Dict[str, Any]) -> List[str]:
     """
     Generate coaching feedback from a comparison result.
@@ -97,7 +99,9 @@ def generate_feedback(comparison_result: Dict[str, Any]) -> List[str]:
     return [item["message"] for item in items]
 
 
-def generate_feedback_structured(comparison_result: Dict[str, Any]) -> List[Dict[str, Any]]:
+def generate_feedback_structured(
+    comparison_result: Dict[str, Any],
+) -> List[Dict[str, Any]]:
     """
     Generate structured coaching feedback from a comparison result.
 
@@ -167,6 +171,7 @@ def prioritize_feedback(
 
 # ── Elbow ───────────────────────────────────────────────────────────
 
+
 def _check_elbow(
     keyframe_data: Dict[str, Any],
     phase: str,
@@ -181,18 +186,15 @@ def _check_elbow(
         return
 
     if delta > 0:
-        msg = (
-            f"At {phase}, tuck your elbow in. {abs_delta:.0f}° too wide."
-        )
+        msg = f"At {phase}, tuck your elbow in. {abs_delta:.0f}° too wide."
     else:
-        msg = (
-            f"At {phase}, extend your elbow more. {abs_delta:.0f}° too tight."
-        )
+        msg = f"At {phase}, extend your elbow more. {abs_delta:.0f}° too tight."
 
     items.append(_make_item(phase, "elbow", abs_delta, ELBOW_THRESHOLD_DEG, msg))
 
 
 # ── Knees ───────────────────────────────────────────────────────────
+
 
 def _check_knees(
     keyframe_data: Dict[str, Any],
@@ -214,18 +216,15 @@ def _check_knees(
             continue
 
         if delta < 0:
-            msg = (
-                f"At {phase}, drive up more. {label} {abs_delta:.0f}° too bent."
-            )
+            msg = f"At {phase}, drive up more. {label} {abs_delta:.0f}° too bent."
         else:
-            msg = (
-                f"At {phase}, bend your {label} more. {abs_delta:.0f}° too straight."
-            )
+            msg = f"At {phase}, bend your {label} more. {abs_delta:.0f}° too straight."
 
         items.append(_make_item(phase, category, abs_delta, KNEE_THRESHOLD_DEG, msg))
 
 
 # ── Wrist position ──────────────────────────────────────────────────
+
 
 def _check_wrist(
     keyframe_data: Dict[str, Any],
@@ -253,27 +252,22 @@ def _check_wrist(
 
     if abs(dx) >= abs(dy):
         if dx > 0:
-            msg = (
-                f"At {phase}, center the ball. Hand too far right."
-            )
+            msg = f"At {phase}, center the ball. Hand too far right."
         else:
-            msg = (
-                f"At {phase}, center the ball. Hand too far left."
-            )
+            msg = f"At {phase}, center the ball. Hand too far left."
     else:
         if dy > 0:
-            msg = (
-                f"At {phase}, bring the ball up higher."
-            )
+            msg = f"At {phase}, bring the ball up higher."
         else:
-            msg = (
-                f"At {phase}, start the ball lower."
-            )
+            msg = f"At {phase}, start the ball lower."
 
-    items.append(_make_item(phase, "wrist", float(distance), WRIST_DISTANCE_THRESHOLD, msg))
+    items.append(
+        _make_item(phase, "wrist", float(distance), WRIST_DISTANCE_THRESHOLD, msg)
+    )
 
 
 # ── Foot orientation ────────────────────────────────────────────────
+
 
 def _check_feet(
     keyframe_data: Dict[str, Any],
@@ -295,9 +289,7 @@ def _check_feet(
             continue
 
         if delta > 0:
-            msg = (
-                f"At {phase}, square up your {label}. {abs_delta:.0f}° too far out."
-            )
+            msg = f"At {phase}, square up your {label}. {abs_delta:.0f}° too far out."
         else:
             msg = (
                 f"At {phase}, open your {label} slightly. {abs_delta:.0f}° too far in."
@@ -308,12 +300,14 @@ def _check_feet(
 
 # ── Helpers ─────────────────────────────────────────────────────────
 
+
 def _is_number(value) -> bool:
     try:
         if value is None:
             return False
         v = float(value)
         import math
+
         return not math.isnan(v)
     except Exception:
         return False
