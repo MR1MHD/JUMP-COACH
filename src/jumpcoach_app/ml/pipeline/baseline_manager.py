@@ -19,6 +19,9 @@ active_baseline = {
     "source": None,
 }
 
+PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent.parent.parent
+OUTPUTS_DIR = PROJECT_ROOT / "outputs" / "baselines"
+
 
 def _is_valid_baseline_artifact(artifact: Any) -> bool:
     if not isinstance(artifact, dict):
@@ -44,15 +47,49 @@ def try_load_latest_output_baseline() -> bool:
     if active_baseline["artifact"] is not None:
         return True
 
-    project_root = Path(__file__).resolve().parent.parent.parent.parent.parent
-    outputs_dir = project_root / "outputs"
-
-    if not outputs_dir.exists():
+    if not OUTPUTS_DIR.exists():
         logger.info("outputs/ directory not found; no baseline auto-load performed.")
         return False
 
     candidates = sorted(
-        outputs_dir.rglob("*.json"),
+        OUTPUTS_DIR.rglob("*.json"),
+        key=lambda p: p.stat().st_mtime,
+        reverse=True,
+    )
+
+    for candidate in candidates:
+        try:
+            with open(candidate, "r", encoding="utf-8") as f:
+                artifact = json.load(f)
+
+            if not _is_valid_baseline_artifact(artifact):
+                continue
+
+            active_baseline["artifact"] = artifact
+            active_baseline["source"] = str(candidate)
+            logger.info("Auto-loaded baseline from outputs: %s", candidate)
+            return True
+
+        except Exception as e:
+            logger.debug("Skipping baseline auto-load candidate %s: %s", candidate, e)
+
+    logger.info("No valid baseline JSON found in outputs/.")
+    return False
+
+def try_load_latest_output_baseline_with_uid(uid: str) -> bool:
+    """
+    Auto-load the most recent valid baseline JSON from outputs/ if one is not
+    already active in memory.
+    """
+    if active_baseline["artifact"] is not None:
+        return True
+
+    if not OUTPUTS_DIR.exists():
+        logger.info("outputs/ directory not found; no baseline auto-load performed.")
+        return False
+
+    candidates = sorted(
+        OUTPUTS_DIR.rglob(f"{uid}_*.json"),
         key=lambda p: p.stat().st_mtime,
         reverse=True,
     )

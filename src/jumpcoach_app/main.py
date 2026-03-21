@@ -9,6 +9,7 @@ from jumpcoach_app.api import baseline
 from jumpcoach_app.api import stream
 from jumpcoach_app.api import feedback
 from jumpcoach_app.ml.pipeline import baseline_manager
+from jumpcoach_app.log_management.core import init_db
 
 
 def setup_feedback_logger() -> None:
@@ -35,7 +36,7 @@ def setup_feedback_logger() -> None:
 log_filename = f"run_{datetime.datetime.now().strftime('%Y%m%d_%H_%M_%S')}.log"
 logging.basicConfig(
     level=logging.DEBUG,
-    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    format="%(asctime)s - %(levelname)s - %(name)s - %(message)s",
     handlers=[
         logging.FileHandler(log_filename, encoding="utf-8"),
         logging.StreamHandler(),
@@ -55,6 +56,7 @@ app.include_router(feedback.router, prefix="/api/v1")
 
 @app.on_event("startup")
 def startup_event():
+    init_db()
     if baseline_manager.try_load_latest_output_baseline():
         logger.info(
             "Startup baseline ready. source=%s",

@@ -5,10 +5,12 @@ API routes for baseline creation and management.
 import json
 import logging
 import shutil
+import time
 from pathlib import Path
+from datetime import datetime
 # from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, File, HTTPException, UploadFile, Form
 
 from jumpcoach_app.ml.pipeline.baseline import build_baseline
 from jumpcoach_app.ml.pipeline.baseline_manager import (
@@ -16,6 +18,8 @@ from jumpcoach_app.ml.pipeline.baseline_manager import (
     _is_valid_baseline_artifact,
     resolve_active_baseline_artifact,
 )
+from jumpcoach_app.log_management.core import save_baseline_to_db, update_baseline_name_in_db, get_baselines_by_uid
+from pydantic import BaseModel
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -31,7 +35,7 @@ def healthcheck():
 
 
 @router.post("/baselines/create")
-async def create_baseline(file: UploadFile = File(...)):
+async def create_baseline(file: UploadFile = File(...), uid: str = Form(...)):
     """
     Receive a video from the frontend, run the baseline creation pipeline,
     and store the result as the active baseline for live comparison.
@@ -39,23 +43,27 @@ async def create_baseline(file: UploadFile = File(...)):
     if not file.filename.lower().endswith((".mp4", ".avi", ".mov", ".mkv")):
         raise HTTPException(status_code=400, detail="Invalid video file format")
 
-    temp_video_path = None
+    video_path = None
 
     try:
         project_root = Path(__file__).resolve().parent.parent.parent.parent
-        target_dir = project_root / "testVideo" / "temp"
+        target_dir = project_root / "outputs" / "baselines"
         target_dir.mkdir(parents=True, exist_ok=True)
 
-        temp_video_path = target_dir / file.filename
+        video_path = target_dir / (uid +"_"+ datetime.now().strftime("%Y%m%d_%H%M%S") + "_baseline.mp4")
 
-        with open(temp_video_path, "wb") as buffer:
+        with open(video_path, "wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
 
-        baseline_model = build_baseline(str(temp_video_path))
+        baseline_model = build_baseline(str(video_path))
 
         # Store as the active baseline for streaming sessions
         active_baseline["artifact"] = baseline_model
         active_baseline["source"] = file.filename
+
+        # Save to sqlite log_index
+        json_path = target_dir / f"{video_path.stem}.json"
+        save_baseline_to_db(uid, str(json_path), video_path.stem)
 
         logger.info(
             "Baseline created and set as active. source=%s",
@@ -73,9 +81,9 @@ async def create_baseline(file: UploadFile = File(...)):
         raise HTTPException(status_code=500, detail=str(e))
 
     finally:
-        if temp_video_path is not None and temp_video_path.exists():
+        if video_path is not None and video_path.exists():
             try:
-                temp_video_path.unlink()
+                video_path.unlink()
             except Exception:
                 pass
 
@@ -137,4 +145,37 @@ def get_active_baseline():
     return {
         "active": True,
         "source": active_baseline["source"],
+    }
+
+
+class RenameBaselineRequest(BaseModel):
+    uid: str
+    old_name: str
+    new_name: str
+
+@router.put("/baselines/rename")
+def rename_baseline(req: RenameBaselineRequest):
+    """
+    Update the friendly_name of a baseline in the database.
+    """
+    rows = update_baseline_name_in_db(req.uid, req.old_name, req.new_name)
+    if rows == 0:
+        raise HTTPException(status_code=404, detail="Baseline not found or no changes made")
+    
+    return {
+        "message": "Baseline renamed successfully",
+        "uid": req.uid,
+        "new_name": req.new_name,
+        "old_name": req.old_name
+    }
+
+@router.get("/baselines/list/{uid}")
+def list_baselines(uid: str):
+    """
+    Get a list of available baselines for a specific uid.
+    """
+    baselines = get_baselines_by_uid(uid)
+    return {
+        "uid": uid,
+        "baselines": baselines
     }
