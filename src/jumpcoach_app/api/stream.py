@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from aiortc import RTCPeerConnection, RTCSessionDescription
 from fastapi import APIRouter, HTTPException
@@ -46,6 +46,8 @@ pcs: set[RTCPeerConnection] = set()
 class Offer(BaseModel):
     sdp: str
     type: str
+    uid: Optional[str] = None
+    baseline_name: Optional[str] = None
 
 
 @router.post("/streams/offer")
@@ -57,7 +59,7 @@ async def offer(params: Offer):
     loaded in memory, or it will auto-load the latest valid baseline
     artifact from outputs/ when available.
     """
-    logger.info("Received WebRTC offer.")
+    logger.info("Received WebRTC offer for uid: %s, baseline_name: %s", params.uid, params.baseline_name)
 
     baseline_artifact = get_active_baseline()
     if baseline_artifact is None:

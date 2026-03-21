@@ -7,6 +7,8 @@ import logging
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+from jumpcoach_app.log_management.core import get_baseline_path_from_db
+
 logger = logging.getLogger(__name__)
 
 # ── Shared baseline store ───────────────────────────────────────────
@@ -114,11 +116,24 @@ def try_load_latest_output_baseline_with_uid(uid: str) -> bool:
     return False
 
 
-def resolve_active_baseline_artifact() -> Optional[Dict[str, Any]]:
+def resolve_active_baseline_artifact(uid: Optional[str] = None, baseline_name: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """
-    Return the active baseline artifact from memory, or auto-load the most
-    recent valid one from outputs/ if available.
+    Return the active baseline artifact from memory, or load it from DB if uid and baseline_name are provided,
+    or auto-load from outputs/ if available.
     """
+    if uid and baseline_name:
+        path = get_baseline_path_from_db(uid, baseline_name)
+        if path:
+            try:
+                with open(path, "r", encoding="utf-8") as f:
+                    artifact = json.load(f)
+                if _is_valid_baseline_artifact(artifact):
+                    active_baseline["artifact"] = artifact
+                    active_baseline["source"] = path
+                    return artifact
+            except Exception as e:
+                logger.error("Failed to load baseline form db path %s: %s", path, e)
+
     artifact = active_baseline.get("artifact")
     if artifact is not None:
         return artifact

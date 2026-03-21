@@ -145,7 +145,7 @@ def get_pipeline_config() -> Dict[str, Any]:
         return json.load(f)
 
 
-def get_active_baseline() -> Optional[Dict[str, Any]]:
+def get_active_baseline(uid: Optional[str] = None, baseline_name: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """
     Import and return the active baseline artifact from baseline_manager.
     """
@@ -153,7 +153,7 @@ def get_active_baseline() -> Optional[Dict[str, Any]]:
         resolve_active_baseline_artifact,
     )
 
-    return resolve_active_baseline_artifact()
+    return resolve_active_baseline_artifact(uid, baseline_name)
 
 
 def _process_completed_shot(

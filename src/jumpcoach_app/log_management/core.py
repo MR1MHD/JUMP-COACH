@@ -4,6 +4,8 @@ import time
 import shutil
 from pathlib import Path
 from fastapi import FastAPI, UploadFile, File, HTTPException
+from datetime import datetime
+from typing import Optional
 import logging
 
 logger = logging.getLogger(__name__)
@@ -44,7 +46,7 @@ def save_baseline_to_db(uid: str, json_path: str, friendly_name: str):
         conn = get_db_conn()
         conn.execute(
             "INSERT INTO log_index (uid, timestamp, file_path, friendly_name) VALUES (?, ?, ?, ?)",
-            (uid, time.time(), json_path, friendly_name)
+            (uid, datetime.now().strftime("%Y%m%d_%H%M%S"), json_path, friendly_name)
         )
         conn.commit()
         conn.close()
@@ -77,7 +79,7 @@ def get_baselines_by_uid(uid: str) -> list:
     try:
         conn = get_db_conn()
         cursor = conn.execute(
-            "SELECT id, uid, timestamp, file_path, friendly_name FROM log_index WHERE uid = ? ORDER BY timestamp DESC",
+            "SELECT uid, timestamp, friendly_name FROM log_index WHERE uid = ? ORDER BY timestamp DESC",
             (uid,)
         )
         rows = cursor.fetchall()
@@ -85,4 +87,23 @@ def get_baselines_by_uid(uid: str) -> list:
         return [dict(row) for row in rows]
     except Exception as db_e:
         logger.error("Failed to query baselines for uid %s: %s", uid, db_e)
-        return []
+        return []
+
+def get_baseline_path_from_db(uid: str, friendly_name: str) -> Optional[str]:
+    """
+    Retrieve the file_path of a specific baseline for a given uid and friendly_name.
+    """
+    try:
+        conn = get_db_conn()
+        cursor = conn.execute(
+            "SELECT file_path FROM log_index WHERE uid = ? AND friendly_name = ? ORDER BY timestamp DESC LIMIT 1",
+            (uid, friendly_name)
+        )
+        row = cursor.fetchone()
+        conn.close()
+        if row:
+            return row["file_path"]
+        return None
+    except Exception as db_e:
+        logger.error("Failed to query baseline path from db: %s", db_e)
+        return None
