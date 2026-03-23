@@ -6,26 +6,27 @@
     "orientation": "portrait",
     "icon": "./img/Jump.png",
     "userInterfaceStyle": "automatic",
-    "splash": {
-      "image": "./img/Jump.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
-    },
     "scheme": "jumpcoachapp",
     "ios": {
       "supportsTablet": true,
-      "icon": "./img/Jump.png",
       "bundleIdentifier": "com.jumpcoachapp",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "NSCameraUsageDescription": "JumpCoach needs camera access to analyze your shooting form.",
+        "NSMicrophoneUsageDescription": "JumpCoach needs microphone access for audio feedback."
       }
     },
     "android": {
-      "icon": "./img/Jump.png",
-      "splash": {
-        "image": "./img/Jump.png"
+      "package": "com.jumpcoachapp",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./img/Jump.png",
+        "backgroundColor": "#ffffff"
       },
-      "package": "com.jumpcoachapp"
+      "permissions": [
+        "CAMERA",
+        "RECORD_AUDIO",
+        "MODIFY_AUDIO_SETTINGS"
+      ]
     },
     "plugins": [
       "expo-asset",
@@ -33,7 +34,8 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#ffffff",
-          "image": "./img/Jump.png"
+          "image": "./img/Jump.png",
+          "imageWidth": 200
         }
       ]
     ],
