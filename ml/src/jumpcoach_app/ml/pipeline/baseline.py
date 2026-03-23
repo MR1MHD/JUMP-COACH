@@ -336,7 +336,7 @@ def build_baseline(video_path, config=None):
     # ------------------------------------------------------------------
     artifact = _sanitize_for_json(artifact)
 
-    output_dir = Path("./outputs")
+    output_dir = Path("./outputs/baselines")
     output_dir.mkdir(parents=True, exist_ok=True)
     output_file = output_dir / f"{video_name}.json"
 
