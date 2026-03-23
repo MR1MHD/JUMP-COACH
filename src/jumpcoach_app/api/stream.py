@@ -59,7 +59,11 @@ async def offer(params: Offer):
     loaded in memory, or it will auto-load the latest valid baseline
     artifact from outputs/ when available.
     """
-    logger.info("Received WebRTC offer for uid: %s, baseline_name: %s", params.uid, params.baseline_name)
+    logger.info(
+        "Received WebRTC offer for uid: %s, baseline_name: %s",
+        params.uid,
+        params.baseline_name,
+    )
 
     baseline_artifact = get_active_baseline()
     if baseline_artifact is None:
