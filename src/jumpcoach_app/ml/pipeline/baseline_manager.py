@@ -78,6 +78,7 @@ def try_load_latest_output_baseline() -> bool:
     logger.info("No valid baseline JSON found in outputs/.")
     return False
 
+
 def try_load_latest_output_baseline_with_uid(uid: str) -> bool:
     """
     Auto-load the most recent valid baseline JSON from outputs/ if one is not
@@ -116,7 +117,9 @@ def try_load_latest_output_baseline_with_uid(uid: str) -> bool:
     return False
 
 
-def resolve_active_baseline_artifact(uid: Optional[str] = None, baseline_name: Optional[str] = None) -> Optional[Dict[str, Any]]:
+def resolve_active_baseline_artifact(
+    uid: Optional[str] = None, baseline_name: Optional[str] = None
+) -> Optional[Dict[str, Any]]:
     """
     Return the active baseline artifact from memory, or load it from DB if uid and baseline_name are provided,
     or auto-load from outputs/ if available.

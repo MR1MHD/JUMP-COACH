@@ -1,9 +1,11 @@
 import sqlite3
-import json
-import time
-import shutil
+
+# import json
+# import time
+# import shutil
 from pathlib import Path
-from fastapi import FastAPI, UploadFile, File, HTTPException
+
+# from fastapi import FastAPI, UploadFile, File, HTTPException
 from datetime import datetime
 from typing import Optional
 import logging
@@ -11,16 +13,17 @@ import logging
 logger = logging.getLogger(__name__)
 
 # init Database
-PROJECT_ROOT = Path(__file__).resolve().parents[3] 
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
 BASE_LOG_DIR = PROJECT_ROOT / "outputs" / "ml_logs"
 BASE_VIDEO_DIR = PROJECT_ROOT / "outputs" / "uploaded_videos"
 BASE_LOG_DIR.mkdir(exist_ok=True)
 BASE_VIDEO_DIR.mkdir(exist_ok=True)
 DB_PATH = PROJECT_ROOT / "outputs" / "log_index.db"
 
+
 def init_db():
     conn = sqlite3.connect(DB_PATH)
-    conn.execute('''
+    conn.execute("""
         CREATE TABLE IF NOT EXISTS log_index (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             uid TEXT,
@@ -28,15 +31,17 @@ def init_db():
             file_path TEXT,
             friendly_name TEXT
         )
-    ''')
-    conn.execute('CREATE INDEX IF NOT EXISTS idx_uid ON log_index(uid)')
+    """)
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_uid ON log_index(uid)")
     conn.commit()
     conn.close()
+
 
 def get_db_conn():
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     return conn
+
 
 def save_baseline_to_db(uid: str, json_path: str, friendly_name: str):
     """
@@ -46,12 +51,13 @@ def save_baseline_to_db(uid: str, json_path: str, friendly_name: str):
         conn = get_db_conn()
         conn.execute(
             "INSERT INTO log_index (uid, timestamp, file_path, friendly_name) VALUES (?, ?, ?, ?)",
-            (uid, datetime.now().strftime("%Y%m%d_%H%M%S"), json_path, friendly_name)
+            (uid, datetime.now().strftime("%Y%m%d_%H%M%S"), json_path, friendly_name),
         )
         conn.commit()
         conn.close()
     except Exception as db_e:
         logger.error("Failed to save baseline info to db: %s", db_e)
+
 
 def update_baseline_name_in_db(uid: str, old_name: str, new_name: str) -> int:
     """
@@ -62,7 +68,7 @@ def update_baseline_name_in_db(uid: str, old_name: str, new_name: str) -> int:
         conn = get_db_conn()
         cursor = conn.execute(
             "UPDATE log_index SET friendly_name = ? WHERE uid = ? AND friendly_name = ?",
-            (new_name, uid, old_name)
+            (new_name, uid, old_name),
         )
         conn.commit()
         rows_affected = cursor.rowcount
@@ -72,6 +78,7 @@ def update_baseline_name_in_db(uid: str, old_name: str, new_name: str) -> int:
         logger.error("Failed to update baseline name in db: %s", db_e)
         return 0
 
+
 def get_baselines_by_uid(uid: str) -> list:
     """
     Retrieve all available baselines for a given uid.
@@ -80,7 +87,7 @@ def get_baselines_by_uid(uid: str) -> list:
         conn = get_db_conn()
         cursor = conn.execute(
             "SELECT uid, timestamp, friendly_name FROM log_index WHERE uid = ? ORDER BY timestamp DESC",
-            (uid,)
+            (uid,),
         )
         rows = cursor.fetchall()
         conn.close()
@@ -88,6 +95,7 @@ def get_baselines_by_uid(uid: str) -> list:
     except Exception as db_e:
         logger.error("Failed to query baselines for uid %s: %s", uid, db_e)
         return []
+
 
 def get_baseline_path_from_db(uid: str, friendly_name: str) -> Optional[str]:
     """
@@ -97,7 +105,7 @@ def get_baseline_path_from_db(uid: str, friendly_name: str) -> Optional[str]:
         conn = get_db_conn()
         cursor = conn.execute(
             "SELECT file_path FROM log_index WHERE uid = ? AND friendly_name = ? ORDER BY timestamp DESC LIMIT 1",
-            (uid, friendly_name)
+            (uid, friendly_name),
         )
         row = cursor.fetchone()
         conn.close()

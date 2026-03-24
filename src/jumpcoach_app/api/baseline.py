@@ -5,7 +5,8 @@ API routes for baseline creation and management.
 import json
 import logging
 import shutil
-import time
+
+# import time
 from pathlib import Path
 from datetime import datetime
 # from typing import Any, Dict, Optional
@@ -18,7 +19,11 @@ from jumpcoach_app.ml.pipeline.baseline_manager import (
     _is_valid_baseline_artifact,
     resolve_active_baseline_artifact,
 )
-from jumpcoach_app.log_management.core import save_baseline_to_db, update_baseline_name_in_db, get_baselines_by_uid
+from jumpcoach_app.log_management.core import (
+    save_baseline_to_db,
+    update_baseline_name_in_db,
+    get_baselines_by_uid,
+)
 from pydantic import BaseModel
 
 logger = logging.getLogger(__name__)
@@ -50,7 +55,9 @@ async def create_baseline(file: UploadFile = File(...), uid: str = Form(...)):
         target_dir = project_root / "outputs" / "baselines"
         target_dir.mkdir(parents=True, exist_ok=True)
 
-        video_path = target_dir / (uid +"_"+ datetime.now().strftime("%Y%m%d_%H%M%S") + "_baseline.mp4")
+        video_path = target_dir / (
+            uid + "_" + datetime.now().strftime("%Y%m%d_%H%M%S") + "_baseline.mp4"
+        )
 
         with open(video_path, "wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
@@ -153,6 +160,7 @@ class RenameBaselineRequest(BaseModel):
     old_name: str
     new_name: str
 
+
 @router.put("/baselines/rename")
 def rename_baseline(req: RenameBaselineRequest):
     """
@@ -160,14 +168,17 @@ def rename_baseline(req: RenameBaselineRequest):
     """
     rows = update_baseline_name_in_db(req.uid, req.old_name, req.new_name)
     if rows == 0:
-        raise HTTPException(status_code=404, detail="Baseline not found or no changes made")
-    
+        raise HTTPException(
+            status_code=404, detail="Baseline not found or no changes made"
+        )
+
     return {
         "message": "Baseline renamed successfully",
         "uid": req.uid,
         "new_name": req.new_name,
-        "old_name": req.old_name
+        "old_name": req.old_name,
     }
+
 
 @router.get("/baselines/list/{uid}")
 def list_baselines(uid: str):
@@ -175,7 +186,4 @@ def list_baselines(uid: str):
     Get a list of available baselines for a specific uid.
     """
     baselines = get_baselines_by_uid(uid)
-    return {
-        "uid": uid,
-        "baselines": baselines
-    }
+    return {"uid": uid, "baselines": baselines}
