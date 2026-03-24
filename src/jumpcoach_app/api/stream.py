@@ -61,12 +61,16 @@ async def offer(params: Offer):
     """
     logger.info("Received WebRTC offer for uid: %s, baseline_name: %s", params.uid, params.baseline_name)
 
-    baseline_artifact = get_active_baseline()
+    baseline_artifact = get_active_baseline(params.uid, params.baseline_name)
     if baseline_artifact is None:
         raise HTTPException(
             status_code=400,
             detail="No active baseline loaded. Upload/load one or place a valid baseline JSON in outputs/.",
         )
+    
+    logger.info("uid: %s", params.uid)
+    logger.info("baseline_name: %s", params.baseline_name)
+    logger.info("Baseline loaded from %s", baseline_artifact.get("source"))
 
     config = get_pipeline_config()
 

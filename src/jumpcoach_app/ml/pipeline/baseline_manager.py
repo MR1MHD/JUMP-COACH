@@ -121,16 +121,21 @@ def resolve_active_baseline_artifact(uid: Optional[str] = None, baseline_name: O
     Return the active baseline artifact from memory, or load it from DB if uid and baseline_name are provided,
     or auto-load from outputs/ if available.
     """
+    
     if uid and baseline_name:
         path = get_baseline_path_from_db(uid, baseline_name)
+        logger.info("Loading baseline for user %s with name %s from path %s", uid, baseline_name, path)
         if path:
             try:
                 with open(path, "r", encoding="utf-8") as f:
                     artifact = json.load(f)
-                if _is_valid_baseline_artifact(artifact):
-                    active_baseline["artifact"] = artifact
-                    active_baseline["source"] = path
-                    return artifact
+                if not _is_valid_baseline_artifact(artifact):
+                    return None
+
+                active_baseline["artifact"] = artifact
+                active_baseline["source"] = str(path)
+                logger.info("Loaded baseline from db: %s", path)
+                return artifact
             except Exception as e:
                 logger.error("Failed to load baseline form db path %s: %s", path, e)
 
