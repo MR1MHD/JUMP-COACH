@@ -37,7 +37,8 @@
           "image": "./img/Jump.png",
           "imageWidth": 200
         }
-      ]
+      ],
+      "expo-video"
     ],
     "extra": {
       "eas": {

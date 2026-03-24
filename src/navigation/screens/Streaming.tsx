@@ -24,7 +24,7 @@ import { StreamingSummary } from "./StreamingSummary";
 
 registerGlobals();
 
-const API_BASE = "http://10.144.112.123:7999";
+const API_BASE = "http://192.168.2.121:7999";
 
 export function LiveStreaming() {
   const [facing, setFacing] = useState<"user" | "environment">("environment");

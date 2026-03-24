@@ -14,6 +14,7 @@ import { LiveStreaming } from "./screens/Streaming";
 import { Profile } from "./screens/Profile";
 import { Settings } from "./screens/Settings";
 import { NotFound } from "./screens/NotFound";
+import { VideoUploadScreen } from "./screens/VideoUploadScreen";
 
 const authScreens = {
   LoginScreen: {
@@ -52,6 +53,13 @@ const appScreens = {
     screen: LiveStreaming,
     options: {
       title: "Analysis",
+      headerShown: false,
+    },
+  },
+  VideoUploadScreen: {
+    screen: VideoUploadScreen,
+    options: {
+      title: "Video Upload",
       headerShown: false,
     },
   },
