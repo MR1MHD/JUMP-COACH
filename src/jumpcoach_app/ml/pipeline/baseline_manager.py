@@ -124,10 +124,15 @@ def resolve_active_baseline_artifact(
     Return the active baseline artifact from memory, or load it from DB if uid and baseline_name are provided,
     or auto-load from outputs/ if available.
     """
-    
+
     if uid and baseline_name:
         path = get_baseline_path_from_db(uid, baseline_name)
-        logger.info("Loading baseline for user %s with name %s from path %s", uid, baseline_name, path)
+        logger.info(
+            "Loading baseline for user %s with name %s from path %s",
+            uid,
+            baseline_name,
+            path,
+        )
         if path:
             try:
                 with open(path, "r", encoding="utf-8") as f:

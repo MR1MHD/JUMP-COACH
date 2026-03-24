@@ -71,7 +71,7 @@ async def offer(params: Offer):
             status_code=400,
             detail="No active baseline loaded. Upload/load one or place a valid baseline JSON in outputs/.",
         )
-    
+
     logger.info("uid: %s", params.uid)
     logger.info("baseline_name: %s", params.baseline_name)
     logger.info("Baseline loaded from %s", baseline_artifact.get("source"))
