@@ -22,6 +22,7 @@ import {
 import Tts from "react-native-tts";
 import { StreamingSummary } from "./StreamingSummary";
 import { API_ENDPOINTS } from "../../config/apiConfig";
+import { auth } from "../../../firebaseConfig";
 
 registerGlobals();
 
@@ -362,11 +363,17 @@ export function LiveStreaming() {
         throw new Error("Local description is null after setLocalDescription.");
       }
 
+      const user = auth.currentUser;
+      if (!user) {
+        alert("You must be logged in!");
+        return;
+      }
+
       const payload = {
         sdp: pc.localDescription.sdp,
         type: pc.localDescription.type,
-        uid: "alex",
-        baseline_name: "alex_20260322_193933_baseline.mp4",
+        uid: user.uid,
+        baseline_name: `${user.uid}_${Date.now()}_baseline.mp4`,
       };
 
       console.log("Sending offer to backend:", API_ENDPOINTS.STREAMS_OFFER);
