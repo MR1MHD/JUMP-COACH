@@ -21,10 +21,9 @@ import {
 } from "react-native-webrtc";
 import Tts from "react-native-tts";
 import { StreamingSummary } from "./StreamingSummary";
+import { API_ENDPOINTS } from "../../config/apiConfig";
 
 registerGlobals();
-
-const API_BASE = "http://192.168.2.121:7999";
 
 export function LiveStreaming() {
   const [facing, setFacing] = useState<"user" | "environment">("environment");
@@ -71,7 +70,7 @@ export function LiveStreaming() {
   };
 
   useEffect(() => {
-    if(usingTTS){
+    if (usingTTS) {
       Tts.setDefaultLanguage("en-US");
       Tts.setDefaultRate(0.5);
       Tts.setDefaultPitch(1.0);
@@ -175,7 +174,7 @@ export function LiveStreaming() {
             duration: 600,
             useNativeDriver: true,
           }),
-        ])
+        ]),
       ).start();
     } else {
       pulse.stopAnimation();
@@ -185,7 +184,7 @@ export function LiveStreaming() {
 
   const waitForIceCandidates = (
     pc: RTCPeerConnection,
-    timeoutMs: number = 3000
+    timeoutMs: number = 3000,
   ): Promise<void> => {
     return new Promise((resolve) => {
       if (pc.iceGatheringState === "complete") {
@@ -214,7 +213,7 @@ export function LiveStreaming() {
 
   const fetchSummary = async (): Promise<any> => {
     try {
-      const res = await fetch(`${API_BASE}/api/v1/feedback/summary`);
+      const res = await fetch(API_ENDPOINTS.FEEDBACK_SUMMARY);
       if (!res.ok) {
         console.warn("Summary fetch failed:", res.status);
         return null;
@@ -235,7 +234,7 @@ export function LiveStreaming() {
 
       setStreaming(false);
       setLatestFeedback("");
-      if (usingTTS){
+      if (usingTTS) {
         Tts.stop();
       }
 
@@ -317,12 +316,10 @@ export function LiveStreaming() {
         console.log("ICE gathering state changed:", pc.iceGatheringState);
       };
 
-      localStreamRef.current
-        .getTracks()
-        .forEach((track: MediaStreamTrack) => {
-          console.log("Adding local track:", track.kind);
-          pc.addTrack(track, localStreamRef.current);
-        });
+      localStreamRef.current.getTracks().forEach((track: MediaStreamTrack) => {
+        console.log("Adding local track:", track.kind);
+        pc.addTrack(track, localStreamRef.current);
+      });
 
       // Create feedback data channel
       const feedbackChannel = pc.createDataChannel("feedback");
@@ -362,23 +359,20 @@ export function LiveStreaming() {
       await waitForIceCandidates(pc, 3000);
 
       if (!pc.localDescription) {
-        throw new Error(
-          "Local description is null after setLocalDescription."
-        );
+        throw new Error("Local description is null after setLocalDescription.");
       }
 
       const payload = {
         sdp: pc.localDescription.sdp,
         type: pc.localDescription.type,
+        uid: "alex",
+        baseline_name: "alex_20260322_193933_baseline.mp4",
       };
 
-      console.log(
-        "Sending offer to backend:",
-        `${API_BASE}/api/v1/streams/offer`
-      );
+      console.log("Sending offer to backend:", API_ENDPOINTS.STREAMS_OFFER);
 
       setStatusMessage("Connecting to server…");
-      const res = await fetch(`${API_BASE}/api/v1/streams/offer`, {
+      const res = await fetch(API_ENDPOINTS.STREAMS_OFFER, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -402,7 +396,7 @@ export function LiveStreaming() {
         new RTCSessionDescription({
           sdp: answer.sdp,
           type: answer.type,
-        })
+        }),
       );
 
       console.log("Remote description applied successfully.");
@@ -447,7 +441,7 @@ export function LiveStreaming() {
   function toggleCameraFacing() {
     if (streaming) return;
     setFacing((current) =>
-      current === "environment" ? "user" : "environment"
+      current === "environment" ? "user" : "environment",
     );
   }
 
