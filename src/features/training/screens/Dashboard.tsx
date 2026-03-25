@@ -1,20 +1,21 @@
 import { Text } from "@react-navigation/elements";
 import {
-  StyleSheet,
   View,
   TouchableOpacity,
   Image,
   ActivityIndicator,
+  ScrollView,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import * as ImagePicker from "expo-image-picker";
 import { signOut } from "firebase/auth";
 import { useState } from "react";
-import { auth, db, storage } from "../../../firebaseConfig";
+import { auth, db, storage } from "../../../../firebaseConfig";
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { collection, addDoc, serverTimestamp } from "firebase/firestore";
-import { API_ENDPOINTS } from "../../config/apiConfig";
+import { API_ENDPOINTS } from "../../../config/apiConfig";
+import { styles, COLORS } from "../styles/Dashboard";
 
 export function Dashboard() {
   const navigate = useNavigation();
@@ -136,195 +137,80 @@ export function Dashboard() {
 
   return (
     <SafeAreaView style={styles.container}>
-      {/* Profile */}
-      <View style={styles.profileContainer}>
-        <Image
-          source={require("../../../img/Jump.png")}
-          style={styles.avatar}
-        />
-        <View>
-          <Text style={styles.welcomeText}>Welcome back,</Text>
-          <Text style={styles.username}>{auth.currentUser?.email}</Text>
-        </View>
-      </View>
-
-      <Text style={styles.title}>Dashboard</Text>
-
-      <TouchableOpacity
-        style={[styles.primaryButton, loading && styles.disabledButton]}
-        onPress={() => navigate.navigate("BestFormVideoUpload")}
-        disabled={loading}
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
       >
-        <Text style={styles.primaryButtonText}>Start New Live Session</Text>
-      </TouchableOpacity>
-
-      <View style={styles.spacerMd} />
-
-      <TouchableOpacity
-        style={[styles.primaryButton, loading && styles.disabledButton]}
-        onPress={pickVideo}
-        disabled={loading}
-      >
-        {loading ? (
-          <View style={styles.loadingRow}>
-            <ActivityIndicator color={COLORS.white} />
-            <Text style={styles.loadingText}>
-              {statusMessage || "Uploading…"}
-            </Text>
+        {/* Profile */}
+        <View style={styles.profileContainer}>
+          <Image
+            source={require("../../../../img/Jump.png")}
+            style={styles.avatar}
+          />
+          <View>
+            <Text style={styles.welcomeText}>Welcome back,</Text>
+            <Text style={styles.username}>{auth.currentUser?.email}</Text>
           </View>
-        ) : (
-          <Text style={styles.primaryButtonText}>
-            Upload Best Shooting Form Video
-          </Text>
-        )}
-      </TouchableOpacity>
+        </View>
 
-      <View style={styles.spacerLg} />
+        <Text style={styles.title}>Dashboard</Text>
 
-      <Text style={styles.title}>Recent Uploads</Text>
+        <TouchableOpacity
+          style={[styles.primaryButton, loading && styles.disabledButton]}
+          onPress={() => navigate.navigate("BestFormVideoUpload")}
+          disabled={loading}
+        >
+          <Text style={styles.primaryButtonText}>Start New Live Session</Text>
+        </TouchableOpacity>
 
-      <View style={styles.recentUploadsBox}>
-        <Text style={styles.recentUploadsText}>No recent uploads</Text>
-      </View>
+        <View style={styles.spacerMd} />
 
-      <View style={styles.spacerLg} />
+        <TouchableOpacity
+          style={[styles.primaryButton, loading && styles.disabledButton]}
+          onPress={() => navigate.navigate("VideoUploadScreen")}
+          disabled={loading}
+        >
+          <Text style={styles.primaryButtonText}>Record Shooting Form</Text>
+        </TouchableOpacity>
 
-      <TouchableOpacity
-        style={styles.secondaryButton}
-        onPress={() => signOut(auth)}
-      >
-        <Text style={styles.primaryButtonText}>Logout</Text>
-      </TouchableOpacity>
+        <View style={styles.spacerMd} />
+
+        <TouchableOpacity
+          style={[styles.primaryButton, loading && styles.disabledButton]}
+          onPress={pickVideo}
+          disabled={loading}
+        >
+          {loading ? (
+            <View style={styles.loadingRow}>
+              <ActivityIndicator color={COLORS.white} />
+              <Text style={styles.loadingText}>
+                {statusMessage || "Uploading…"}
+              </Text>
+            </View>
+          ) : (
+            <Text style={styles.primaryButtonText}>
+              Upload Best Shooting Form Video
+            </Text>
+          )}
+        </TouchableOpacity>
+
+        <View style={styles.spacerLg} />
+
+        <Text style={styles.title}>Recent Uploads</Text>
+
+        <View style={styles.recentUploadsBox}>
+          <Text style={styles.recentUploadsText}>No recent uploads</Text>
+        </View>
+
+        <View style={styles.spacerLg} />
+
+        <TouchableOpacity
+          style={styles.secondaryButton}
+          onPress={() => signOut(auth)}
+        >
+          <Text style={styles.primaryButtonText}>Logout</Text>
+        </TouchableOpacity>
+      </ScrollView>
     </SafeAreaView>
   );
 }
-
-const COLORS = {
-  primary: "#00a4d3",
-  textDark: "#444",
-  bgLight: "#f4f9fc",
-  white: "#fff",
-  danger: "#ff4d4d",
-};
-
-const SPACING = {
-  sm: 10,
-  md: 20,
-  lg: 40,
-};
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    paddingHorizontal: 32,
-    paddingTop: 50,
-    backgroundColor: COLORS.white,
-  },
-
-  profileContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 18,
-    backgroundColor: COLORS.bgLight,
-    borderRadius: 16,
-    marginBottom: 28,
-    shadowColor: "#000",
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-
-  avatar: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    marginRight: 18,
-    borderWidth: 2,
-    borderColor: COLORS.primary,
-  },
-
-  welcomeText: {
-    fontSize: 15,
-    color: COLORS.textDark,
-  },
-
-  username: {
-    fontSize: 14,
-    fontWeight: "700",
-  },
-
-  title: {
-    fontSize: 28,
-    fontWeight: "700",
-    marginBottom: 18,
-  },
-
-  primaryButton: {
-    backgroundColor: COLORS.primary,
-    paddingVertical: 16,
-    borderRadius: 12,
-    alignItems: "center",
-    minHeight: 56,
-    shadowColor: COLORS.primary,
-    shadowOpacity: 0.25,
-    shadowRadius: 6,
-    elevation: 3,
-  },
-
-  primaryButtonText: {
-    color: COLORS.white,
-    fontSize: 17,
-    fontWeight: "600",
-  },
-
-  disabledButton: {
-    opacity: 0.6,
-  },
-
-  loadingRow: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-
-  loadingText: {
-    color: COLORS.white,
-    marginLeft: 10,
-    fontSize: 16,
-  },
-
-  spacerMd: {
-    height: SPACING.md,
-  },
-
-  spacerLg: {
-    height: SPACING.lg,
-  },
-
-  recentUploadsBox: {
-    height: 150,
-    backgroundColor: COLORS.bgLight,
-    borderRadius: 16,
-    justifyContent: "center",
-    alignItems: "center",
-    shadowColor: "#000",
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-
-  recentUploadsText: {
-    color: COLORS.textDark,
-    fontSize: 15,
-  },
-
-  secondaryButton: {
-    backgroundColor: COLORS.danger,
-    paddingVertical: 16,
-    borderRadius: 12,
-    alignItems: "center",
-    shadowColor: COLORS.danger,
-    shadowOpacity: 0.25,
-    shadowRadius: 6,
-    elevation: 3,
-  },
-});
