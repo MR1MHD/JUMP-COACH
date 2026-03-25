@@ -11,7 +11,7 @@ import { useNavigation } from "@react-navigation/native";
 import * as ImagePicker from "expo-image-picker";
 import { signOut } from "firebase/auth";
 import { useState } from "react";
-import { auth, db, storage } from "../../../../firebaseConfig";
+import { auth, db, storage } from "../../../config/firebaseConfig";
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 import { API_ENDPOINTS } from "../../../config/apiConfig";

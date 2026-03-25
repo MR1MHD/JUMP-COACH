@@ -11,9 +11,9 @@ import { CreateAccount } from "../features/auth/screens/CreateAccount";
 import { Dashboard } from "../features/training/screens/Dashboard";
 import { ResetPassword } from "../features/auth/screens/ResetPassword";
 import { LiveStreaming } from "../features/training/screens/Streaming";
-import { Profile } from "./screens/Profile";
-import { Settings } from "./screens/Settings";
-import { NotFound } from "./screens/NotFound";
+import { Profile } from "./Profile";
+import { Settings } from "./Settings";
+import { NotFound } from "./NotFound";
 import { VideoUploadScreen } from "../features/training/screens/VideoUploadScreen";
 
 const authScreens = {

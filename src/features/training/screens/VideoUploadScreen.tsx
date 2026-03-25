@@ -11,7 +11,7 @@ import { useNavigation } from "@react-navigation/native";
 import { CameraView, useCameraPermissions, useMicrophonePermissions } from "expo-camera";
 import { useVideoPlayer, VideoView } from "expo-video";
 import FontAwesome6 from "@expo/vector-icons/FontAwesome6";
-import { auth } from "../../../../firebaseConfig";
+import { auth } from "../../../config/firebaseConfig";
 import * as ImagePicker from "expo-image-picker";
 import { API_ENDPOINTS } from "../../../config/apiConfig";
 import { styles } from "../styles/VideoUploadScreen";

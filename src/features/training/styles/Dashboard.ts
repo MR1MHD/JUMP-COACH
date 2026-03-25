@@ -18,7 +18,7 @@ export const styles = StyleSheet.create({
   container: {
     flex: 1,
     paddingHorizontal: 32,
-    paddingTop: 50,
+    paddingTop: 25,
     backgroundColor: COLORS.white,
   },
 
@@ -30,10 +30,13 @@ export const styles = StyleSheet.create({
   profileContainer: {
     flexDirection: "row",
     alignItems: "center",
-    padding: 18,
+    padding: 12,
     backgroundColor: COLORS.bgLight,
     borderRadius: 16,
-    marginBottom: 28,
+    marginTop: 10,
+    marginBottom: 25,
+    marginLeft: 4,
+    marginRight: 4,
     shadowColor: "#000",
     shadowOpacity: 0.08,
     shadowRadius: 8,
@@ -44,7 +47,7 @@ export const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 30,
-    marginRight: 18,
+    marginRight: 12,
     borderWidth: 2,
     borderColor: COLORS.primary,
   },
@@ -126,6 +129,7 @@ export const styles = StyleSheet.create({
   secondaryButton: {
     backgroundColor: COLORS.danger,
     paddingVertical: 16,
+    marginBottom: 30,
     borderRadius: 12,
     alignItems: "center",
     shadowColor: COLORS.danger,

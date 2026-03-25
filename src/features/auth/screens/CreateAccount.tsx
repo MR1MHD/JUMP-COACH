@@ -13,7 +13,7 @@ import {
 import { useNavigation } from "@react-navigation/native";
 import { Text } from "@react-navigation/elements";
 import Checkbox from "expo-checkbox";
-import { auth } from "../../../../firebaseConfig";
+import { auth } from "../../../config/firebaseConfig";
 import { createUserWithEmailAndPassword } from "@firebase/auth";
 import { styles } from "../styles/CreateAccount";
 

@@ -21,7 +21,7 @@ import {
 import Tts from "react-native-tts";
 import { StreamingSummary } from "./StreamingSummary";
 import { API_ENDPOINTS } from "../../../config/apiConfig";
-import { auth } from "../../../../firebaseConfig";
+import { auth } from "../../../config/firebaseConfig";
 import { styles } from "../styles/Streaming";
 
 registerGlobals();

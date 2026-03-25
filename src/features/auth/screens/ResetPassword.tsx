@@ -13,7 +13,7 @@ import {
 import { useNavigation } from "@react-navigation/native";
 import { Text } from "@react-navigation/elements";
 import { sendPasswordResetEmail } from "@firebase/auth";
-import { auth } from "../../../../firebaseConfig";
+import { auth } from "../../../config/firebaseConfig";
 import { styles } from "../styles/ResetPassword";
 
 export function ResetPassword() {
