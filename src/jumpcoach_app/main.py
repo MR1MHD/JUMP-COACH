@@ -49,9 +49,9 @@ setup_feedback_logger()
 
 app = FastAPI(title="JumpCoach API", version="0.1.0")
 
-app.include_router(baseline.router, prefix="/api/v1")
-app.include_router(stream.router, prefix="/api/v1")
-app.include_router(feedback.router, prefix="/api/v1")
+app.include_router(baseline.router, prefix="/api/v1", tags=["baseline"])
+app.include_router(stream.router, prefix="/api/v1", tags=["stream"])
+app.include_router(feedback.router, prefix="/api/v1", tags=["feedback"])
 
 
 @app.on_event("startup")
