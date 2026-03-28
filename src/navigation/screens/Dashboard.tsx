@@ -163,7 +163,7 @@ export function Dashboard() {
 
       <TouchableOpacity
         style={[styles.primaryButton, loading && styles.disabledButton]}
-        onPress={pickVideo}
+        onPress={() => navigate.navigate("VideoUploadScreen")}
         disabled={loading}
       >
         {loading ? (
