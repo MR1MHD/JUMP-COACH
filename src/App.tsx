@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { onAuthStateChanged, User } from "firebase/auth";
-import { auth } from "../firebaseConfig";
-import { Navigation } from "./navigation";
+import { auth } from "./config/firebaseConfig";
+import { Navigation } from "./misc";
 import * as SplashScreen from "expo-splash-screen";
 /**
  * Persistence Logic
