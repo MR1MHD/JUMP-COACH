@@ -20,6 +20,11 @@ export function App() {
       if (initializing) setInitializing(false);
     });
 
+    if (initializing) {
+      SplashScreen.preventAutoHideAsync();
+      SplashScreen.setOptions({ duration: 3000 });
+    }
+
     return unsubscribe;
   }, []);
 

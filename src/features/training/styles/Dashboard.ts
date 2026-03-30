@@ -17,7 +17,7 @@ export const SPACING = {
 export const styles = StyleSheet.create({
   container: {
     flex: 1,
-    paddingHorizontal: 32,
+    paddingHorizontal: 30,
     paddingTop: 25,
     backgroundColor: COLORS.white,
   },
@@ -35,8 +35,8 @@ export const styles = StyleSheet.create({
     borderRadius: 16,
     marginTop: 10,
     marginBottom: 25,
-    marginLeft: 4,
-    marginRight: 4,
+    marginLeft: 5,
+    marginRight: 5,
     shadowColor: "#000",
     shadowOpacity: 0.08,
     shadowRadius: 8,
@@ -109,6 +109,11 @@ export const styles = StyleSheet.create({
     height: SPACING.lg,
   },
 
+  subtitle: {
+    fontSize: 12,
+    color: COLORS.textDark,
+    marginBottom: 12,
+  },
   recentUploadsBox: {
     height: 150,
     backgroundColor: COLORS.bgLight,

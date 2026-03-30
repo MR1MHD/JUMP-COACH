@@ -13,7 +13,16 @@ import { signOut } from "firebase/auth";
 import { useState } from "react";
 import { auth, db, storage } from "../../../config/firebaseConfig";
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
-import { collection, addDoc, serverTimestamp } from "firebase/firestore";
+import {
+  collection,
+  addDoc,
+  serverTimestamp,
+  getDocs,
+  where,
+  orderBy,
+  limit,
+  query,
+} from "firebase/firestore";
 import { API_ENDPOINTS } from "../../../config/apiConfig";
 import { styles, COLORS } from "../styles/Dashboard";
 
@@ -75,28 +84,15 @@ export function Dashboard() {
     setStatusMessage("Preparing video…");
 
     try {
+      const filename = `videos/${user.uid}/${Date.now()}.mp4`;
+
       const response = await fetch(uriVid);
-      if (!response.ok) throw new Error("Could not read video file.");
+      if (!response.ok) {
+        throw new Error("Could not read video file.");
+      }
       const blob = await response.blob();
 
-      const filename = `videos/${user.uid}/${Date.now()}.mp4`;
       const storageRef = ref(storage, filename);
-
-      setStatusMessage("Uploading to cloud…");
-
-      const uploadTask = await uploadBytesResumable(storageRef, blob);
-      const downloadURL = await getDownloadURL(uploadTask.ref);
-
-      setStatusMessage("Saving upload info…");
-
-      await addDoc(collection(db, "uploads"), {
-        userId: user.uid,
-        videoUrl: downloadURL,
-        createdAt: serverTimestamp(),
-        type: "form_check",
-      });
-
-      setStatusMessage("Sending to analysis server…");
 
       const formdata = new FormData();
       formdata.append("file", {
@@ -106,15 +102,35 @@ export function Dashboard() {
       } as any);
       formdata.append("uid", user.uid);
 
-      const res = await fetch(API_ENDPOINTS.BASELINES_CREATE, {
-        method: "POST",
-        body: formdata,
-      });
+      setStatusMessage("Uploading…");
 
-      if (!res.ok) throw new Error("Backend rejected the upload.");
+      const [uploadTask, backendRes] = await Promise.all([
+        uploadBytesResumable(storageRef, blob),
+        fetch(API_ENDPOINTS.BASELINES_CREATE, {
+          method: "POST",
+          body: formdata,
+        }),
+      ]);
 
-      const data = await res.json();
+      if (!backendRes.ok) {
+        throw new Error("Backend rejected the upload.");
+      }
+
+      const [downloadURL, data] = await Promise.all([
+        getDownloadURL(uploadTask.ref),
+        backendRes.json(),
+      ]);
+
       console.log("Backend response:", data);
+
+      setStatusMessage("Saving upload info…");
+
+      await addDoc(collection(db, "uploads"), {
+        userId: user.uid,
+        videoUrl: downloadURL,
+        createdAt: serverTimestamp(),
+        type: "form_check",
+      });
 
       alert("Upload Successful!");
     } catch (error: any) {
@@ -133,6 +149,19 @@ export function Dashboard() {
       setLoading(false);
       setStatusMessage("");
     }
+  };
+
+  const fetchRecentUploads = async () => {
+    const getUrls = await getDocs(
+      query(
+        collection(db, "uploads"),
+        where("userId", "==", auth.currentUser?.uid),
+        orderBy("createdAt", "desc"),
+        limit(5),
+      ),
+    );
+    const urls = getUrls.docs.map((doc) => doc.data().videoUrl);
+    console.log("Recent uploads:", urls);
   };
 
   return (
@@ -155,16 +184,9 @@ export function Dashboard() {
 
         <Text style={styles.title}>Dashboard</Text>
 
-        <TouchableOpacity
-          style={[styles.primaryButton, loading && styles.disabledButton]}
-          onPress={() => navigate.navigate("BestFormVideoUpload")}
-          disabled={loading}
-        >
-          <Text style={styles.primaryButtonText}>Start New Live Session</Text>
-        </TouchableOpacity>
-
-        <View style={styles.spacerMd} />
-
+        <Text style={styles.subtitle}>
+          1. Upload or Record your best shooting form video
+        </Text>
         <TouchableOpacity
           style={[styles.primaryButton, loading && styles.disabledButton]}
           onPress={() => navigate.navigate("VideoUploadScreen")}
@@ -192,6 +214,20 @@ export function Dashboard() {
               Upload Best Shooting Form Video
             </Text>
           )}
+        </TouchableOpacity>
+
+        <View style={styles.spacerMd} />
+
+        <Text style={styles.subtitle}>
+          2. Start a live session and get real-time feedback
+        </Text>
+
+        <TouchableOpacity
+          style={[styles.primaryButton, loading && styles.disabledButton]}
+          onPress={() => navigate.navigate("BestFormVideoUpload")}
+          disabled={loading}
+        >
+          <Text style={styles.primaryButtonText}>Start New Live Session</Text>
         </TouchableOpacity>
 
         <View style={styles.spacerLg} />
