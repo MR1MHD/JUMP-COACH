@@ -48,7 +48,7 @@ export function LiveStreaming() {
     scores: null,
   });
   const [latestFeedback, setLatestFeedback] = useState("");
-  const [usingTTS, setUsingTTS] = useState(false);
+  const [usingTTS, setUsingTTS] = useState(true);
 
   const initializeCamera = async () => {
     try {
@@ -373,7 +373,6 @@ export function LiveStreaming() {
         sdp: pc.localDescription.sdp,
         type: pc.localDescription.type,
         uid: user.uid,
-        baseline_name: `${user.uid}_${Date.now()}_baseline.mp4`,
       };
 
       console.log("Sending offer to backend:", API_ENDPOINTS.STREAMS_OFFER);
@@ -566,4 +565,3 @@ export function LiveStreaming() {
     </SafeAreaView>
   );
 }
-
