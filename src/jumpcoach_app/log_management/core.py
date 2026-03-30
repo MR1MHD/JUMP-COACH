@@ -97,15 +97,15 @@ def get_baselines_by_uid(uid: str) -> list:
         return []
 
 
-def get_baseline_path_from_db(uid: str, friendly_name: str) -> Optional[str]:
+def get_baseline_path_from_db(uid: str) -> Optional[str]:
     """
     Retrieve the file_path of a specific baseline for a given uid and friendly_name.
     """
     try:
         conn = get_db_conn()
         cursor = conn.execute(
-            "SELECT file_path FROM log_index WHERE uid = ? AND friendly_name = ? ORDER BY timestamp DESC LIMIT 1",
-            (uid, friendly_name),
+            "SELECT file_path FROM log_index WHERE uid = ? ORDER BY timestamp DESC LIMIT 1",
+            (uid,),
         )
         row = cursor.fetchone()
         conn.close()
