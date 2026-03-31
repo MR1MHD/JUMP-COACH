@@ -47,7 +47,6 @@ class Offer(BaseModel):
     sdp: str
     type: str
     uid: Optional[str] = None
-    baseline_name: Optional[str] = None
 
 
 @router.post("/streams/offer")
@@ -60,12 +59,11 @@ async def offer(params: Offer):
     artifact from outputs/ when available.
     """
     logger.info(
-        "Received WebRTC offer for uid: %s, baseline_name: %s",
+        "Received WebRTC offer for uid: %s",
         params.uid,
-        params.baseline_name,
     )
 
-    baseline_artifact = get_active_baseline(params.uid, params.baseline_name)
+    baseline_artifact = get_active_baseline(params.uid)
     if baseline_artifact is None:
         raise HTTPException(
             status_code=400,
@@ -73,8 +71,7 @@ async def offer(params: Offer):
         )
 
     logger.info("uid: %s", params.uid)
-    logger.info("baseline_name: %s", params.baseline_name)
-    logger.info("Baseline loaded from %s", baseline_artifact.get("source"))
+    logger.info("baseline_name: %s", baseline_artifact.get("baseline", {}).get("name"))
 
     config = get_pipeline_config()
 

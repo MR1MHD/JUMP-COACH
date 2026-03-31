@@ -125,12 +125,11 @@ def resolve_active_baseline_artifact(
     or auto-load from outputs/ if available.
     """
 
-    if uid and baseline_name:
-        path = get_baseline_path_from_db(uid, baseline_name)
+    if uid:
+        path = get_baseline_path_from_db(uid)
         logger.info(
-            "Loading baseline for user %s with name %s from path %s",
+            "Loading baseline for user %s from path %s",
             uid,
-            baseline_name,
             path,
         )
         if path:
@@ -145,7 +144,7 @@ def resolve_active_baseline_artifact(
                 logger.info("Loaded baseline from db: %s", path)
                 return artifact
             except Exception as e:
-                logger.error("Failed to load baseline form db path %s: %s", path, e)
+                logger.error("Failed to load baseline from db path %s: %s", path, e)
 
     artifact = active_baseline.get("artifact")
     if artifact is not None:
