@@ -24,7 +24,12 @@ import asyncio
 import logging
 from typing import Any, Dict, Optional
 
-from aiortc import RTCPeerConnection, RTCSessionDescription, RTCConfiguration, RTCIceServer
+from aiortc import (
+    RTCPeerConnection,
+    RTCSessionDescription,
+    RTCConfiguration,
+    RTCIceServer,
+)
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
