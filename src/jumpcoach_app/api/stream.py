@@ -24,7 +24,7 @@ import asyncio
 import logging
 from typing import Any, Dict, Optional
 
-from aiortc import RTCPeerConnection, RTCSessionDescription
+from aiortc import RTCPeerConnection, RTCSessionDescription, RTCConfiguration, RTCIceServer
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
@@ -78,7 +78,11 @@ async def offer(params: Offer):
 
     config = get_pipeline_config()
 
-    pc = RTCPeerConnection()
+    pc = RTCPeerConnection(
+        configuration=RTCConfiguration(
+            iceServers=[RTCIceServer(urls="stun:stun.l.google.com:19302")]
+        )
+    )
     pcs.add(pc)
 
     feedback_channel: Dict[str, Any] = {"channel": None}
