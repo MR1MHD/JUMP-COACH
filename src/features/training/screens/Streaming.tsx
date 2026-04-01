@@ -48,7 +48,7 @@ export function LiveStreaming() {
     scores: null,
   });
   const [latestFeedback, setLatestFeedback] = useState("");
-  const [usingTTS, setUsingTTS] = useState(false);
+  const [usingTTS, setUsingTTS] = useState(true);
 
   const initializeCamera = async () => {
     try {

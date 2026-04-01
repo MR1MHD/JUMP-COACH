@@ -3,8 +3,6 @@ import { View, Text, TouchableOpacity } from "react-native";
 import {useCameraPermissions, CameraView} from "expo-camera";
 import { styles } from "../styles/RecordForm";
 
-const API_BASE = "http://10.144.113.194:7999";
-
 const startRecording = async () => {}
 
 export function RecordForm() {
