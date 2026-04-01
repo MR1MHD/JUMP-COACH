@@ -52,6 +52,17 @@ export function LiveStreaming() {
 
   const initializeCamera = async () => {
     try {
+      // Stop existing stream if any
+      if (localStreamRef.current) {
+        localStreamRef.current
+          .getTracks()
+          .forEach((track: MediaStreamTrack) => {
+            track.stop();
+          });
+        localStreamRef.current = null;
+        setLocalStream(null);
+      }
+
       console.log("Initializing camera preview...");
       const stream = await mediaDevices.getUserMedia({
         audio: false,
@@ -104,7 +115,7 @@ export function LiveStreaming() {
         Tts.stop();
       }
     };
-  }, []);
+  }, [facing]);
 
   // Speak feedback from the data channel
   const speakFeedback = (data: any) => {
