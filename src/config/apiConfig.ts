@@ -4,7 +4,7 @@
  */
 
 export const API_BASE =
-  "https://jumpcoach-api.canadacentral.cloudapp.azure.com/";
+  "https://jumpcoach-api.canadacentral.cloudapp.azure.com";
 
 export const USE_TTS = true;
 
