@@ -20,7 +20,7 @@ import {
 } from "react-native-webrtc";
 import Tts from "react-native-tts";
 import { StreamingSummary } from "./StreamingSummary";
-import { API_ENDPOINTS } from "../../../config/apiConfig";
+import { API_ENDPOINTS, USE_TTS } from "../../../config/apiConfig";
 import { auth } from "../../../config/firebaseConfig";
 import { styles } from "../styles/Streaming";
 
@@ -48,7 +48,7 @@ export function LiveStreaming() {
     scores: null,
   });
   const [latestFeedback, setLatestFeedback] = useState("");
-  const [usingTTS, setUsingTTS] = useState(true);
+  const [usingTTS, setUsingTTS] = useState(USE_TTS);
 
   const initializeCamera = async () => {
     try {
