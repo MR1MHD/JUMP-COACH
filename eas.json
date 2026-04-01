@@ -1,5 +1,4 @@
 {
-  "projectId": "127eb720-d061-428e-a77b-f70ed60a2d81",
   "cli": {
     "version": ">= 18.1.0",
     "appVersionSource": "remote"
