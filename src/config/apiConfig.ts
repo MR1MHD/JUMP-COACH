@@ -3,7 +3,10 @@
  * Centralized configuration for API endpoints
  */
 
-const API_BASE = "https://jumpcoach-api.canadacentral.cloudapp.azure.com";
+export const API_BASE =
+  "https://jumpcoach-api.canadacentral.cloudapp.azure.com/";
+
+export const USE_TTS = true;
 
 export const API_ENDPOINTS = {
   STREAMS_OFFER: `${API_BASE}/api/v1/streams/offer`,
