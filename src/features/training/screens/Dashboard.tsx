@@ -32,6 +32,7 @@ import {
   query,
   deleteDoc,
   doc,
+  Timestamp,
 } from "firebase/firestore";
 import { API_ENDPOINTS } from "../../../config/apiConfig";
 import { styles, COLORS } from "../styles/Dashboard";
@@ -53,9 +54,9 @@ export function Dashboard() {
   );
   const [statusMessage, setStatusMessage] = useState("");
   const [recentUploads, setRecentUploads] = useState<RecentUpload[]>([]);
-  const [uploadThumbnails, setUploadThumbnails] = useState<Record<string, string>>(
-    {},
-  );
+  const [uploadThumbnails, setUploadThumbnails] = useState<
+    Record<string, string>
+  >({});
 
   const formatUploadTime = (value: Date | null) => {
     if (!value) return "Upload time unavailable";
@@ -120,12 +121,19 @@ export function Dashboard() {
           if (!upload.videoUrl) return;
 
           try {
-            const { uri } = await VideoThumbnails.getThumbnailAsync(upload.videoUrl, {
-              time: 1000,
-            });
+            const { uri } = await VideoThumbnails.getThumbnailAsync(
+              upload.videoUrl,
+              {
+                time: 1000,
+              },
+            );
             nextThumbnails[upload.id] = uri;
           } catch (error) {
-            console.warn("Thumbnail generation failed for upload", upload.id, error);
+            console.warn(
+              "Thumbnail generation failed for upload",
+              upload.id,
+              error,
+            );
           }
         }),
       );
@@ -266,11 +274,15 @@ export function Dashboard() {
 
     try {
       if (upload.storagePath || upload.videoUrl) {
-        await deleteObject(ref(storage, upload.storagePath || upload.videoUrl || ""));
+        await deleteObject(
+          ref(storage, upload.storagePath || upload.videoUrl || ""),
+        );
       }
 
       await deleteDoc(doc(db, "uploads", upload.id));
-      setRecentUploads((current) => current.filter((item) => item.id !== upload.id));
+      setRecentUploads((current) =>
+        current.filter((item) => item.id !== upload.id),
+      );
     } catch (error) {
       console.error("Delete upload error:", error);
       Alert.alert("Delete failed", "Could not delete this upload.");
@@ -280,14 +292,18 @@ export function Dashboard() {
   };
 
   const confirmDeleteUpload = (upload: RecentUpload) => {
-    Alert.alert("Delete upload", "Remove this upload from your recent history?", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Delete",
-        style: "destructive",
-        onPress: () => deleteUpload(upload),
-      },
-    ]);
+    Alert.alert(
+      "Delete upload",
+      "Remove this upload from your recent history?",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: () => deleteUpload(upload),
+        },
+      ],
+    );
   };
 
   const uploadExistingToBackend = async (upload: RecentUpload) => {
@@ -306,7 +322,11 @@ export function Dashboard() {
       const blob = await response.blob();
 
       const formdata = new FormData();
-      formdata.append("file", blob as any, `${auth.currentUser.uid}_${upload.id}.mp4`);
+      formdata.append("file",{
+        uri: `${upload.videoUrl}`,
+        name: `${auth.currentUser.uid}_${Timestamp.now().seconds}.mp4`,
+        type: "video/mp4",
+      }as any);
       formdata.append("uid", auth.currentUser.uid);
 
       const backendResponse = await fetch(API_ENDPOINTS.BASELINES_CREATE, {
@@ -363,7 +383,9 @@ export function Dashboard() {
         <TouchableOpacity
           style={[styles.primaryButton, loading && styles.disabledButton]}
           onPress={pickVideo}
-          disabled={loading || deletingUploadId !== null || uploadingBackendId !== null}
+          disabled={
+            loading || deletingUploadId !== null || uploadingBackendId !== null
+          }
         >
           {loading ? (
             <View style={styles.loadingRow}>
@@ -398,25 +420,10 @@ export function Dashboard() {
         <View style={styles.sectionHeader}>
           <View>
             <Text style={styles.title}>Recent Uploads</Text>
-            <Text style={styles.sectionCaption}>Latest baseline uploads from your account</Text>
+            <Text style={styles.sectionCaption}>
+              Latest baseline uploads from your account
+            </Text>
           </View>
-
-          <TouchableOpacity
-            style={styles.refreshButton}
-            onPress={() => fetchRecentUploads()}
-            disabled={
-              refreshingUploads ||
-              loading ||
-              deletingUploadId !== null ||
-              uploadingBackendId !== null
-            }
-          >
-            {refreshingUploads ? (
-              <ActivityIndicator size="small" color={COLORS.primary} />
-            ) : (
-              <FontAwesome6 name="rotate-right" size={15} color={COLORS.primaryDark} />
-            )}
-          </TouchableOpacity>
         </View>
 
         <View style={styles.recentUploadsBox}>
@@ -424,7 +431,8 @@ export function Dashboard() {
             <View style={styles.emptyStateCard}>
               <Text style={styles.emptyStateTitle}>No recent uploads yet</Text>
               <Text style={styles.emptyStateText}>
-                Upload a shooting form video and it will appear here with its upload time.
+                Upload a shooting form video and it will appear here with its
+                upload time.
               </Text>
             </View>
           ) : (
@@ -448,7 +456,10 @@ export function Dashboard() {
                       />
                     ) : (
                       <View style={styles.thumbnailPlaceholder}>
-                        <ActivityIndicator size="small" color={COLORS.primaryDark} />
+                        <ActivityIndicator
+                          size="small"
+                          color={COLORS.primaryDark}
+                        />
                       </View>
                     )}
                   </View>
@@ -462,7 +473,10 @@ export function Dashboard() {
 
                   <View style={styles.cardActions}>
                     <TouchableOpacity
-                      style={[styles.iconActionButton, isUploadingBackend && styles.disabledButton]}
+                      style={[
+                        styles.iconActionButton,
+                        isUploadingBackend && styles.disabledButton,
+                      ]}
                       onPress={() => uploadExistingToBackend(upload)}
                       disabled={
                         isUploadingBackend ||
@@ -473,21 +487,40 @@ export function Dashboard() {
                       }
                     >
                       {isUploadingBackend ? (
-                        <ActivityIndicator size="small" color={COLORS.primaryDark} />
+                        <ActivityIndicator
+                          size="small"
+                          color={COLORS.primaryDark}
+                        />
                       ) : (
-                        <FontAwesome6 name="cloud-arrow-up" size={14} color={COLORS.primaryDark} />
+                        <FontAwesome6
+                          name="cloud-arrow-up"
+                          size={14}
+                          color={COLORS.primaryDark}
+                        />
                       )}
                     </TouchableOpacity>
 
                     <TouchableOpacity
-                      style={[styles.iconDeleteButton, isDeleting && styles.disabledButton]}
+                      style={[
+                        styles.iconDeleteButton,
+                        isDeleting && styles.disabledButton,
+                      ]}
                       onPress={() => confirmDeleteUpload(upload)}
-                      disabled={isDeleting || isUploadingBackend || loading || refreshingUploads}
+                      disabled={
+                        isDeleting ||
+                        isUploadingBackend ||
+                        loading ||
+                        refreshingUploads
+                      }
                     >
                       {isDeleting ? (
                         <ActivityIndicator size="small" color={COLORS.danger} />
                       ) : (
-                        <FontAwesome6 name="trash" size={13} color={COLORS.danger} />
+                        <FontAwesome6
+                          name="trash"
+                          size={13}
+                          color={COLORS.danger}
+                        />
                       )}
                     </TouchableOpacity>
                   </View>
