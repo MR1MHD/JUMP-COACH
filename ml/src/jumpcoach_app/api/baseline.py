@@ -69,8 +69,8 @@ async def create_baseline(file: UploadFile = File(...), uid: str = Form(...)):
         active_baseline["source"] = file.filename
 
         # Save to sqlite log_index
-        json_path = target_dir / f"{video_path.stem}.json"
-        save_baseline_to_db(uid, str(json_path), video_path.stem)
+        json_path = target_dir / f"{video_path.name}.json"
+        save_baseline_to_db(uid, str(json_path), video_path.name)
 
         logger.info(
             "Baseline created and set as active. source=%s",

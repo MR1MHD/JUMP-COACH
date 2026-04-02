@@ -24,7 +24,12 @@ import asyncio
 import logging
 from typing import Any, Dict, Optional
 
-from aiortc import RTCPeerConnection, RTCSessionDescription
+from aiortc import (
+    RTCPeerConnection,
+    RTCSessionDescription,
+    RTCConfiguration,
+    RTCIceServer,
+)
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
@@ -47,7 +52,6 @@ class Offer(BaseModel):
     sdp: str
     type: str
     uid: Optional[str] = None
-    baseline_name: Optional[str] = None
 
 
 @router.post("/streams/offer")
@@ -60,21 +64,27 @@ async def offer(params: Offer):
     artifact from outputs/ when available.
     """
     logger.info(
-        "Received WebRTC offer for uid: %s, baseline_name: %s",
+        "Received WebRTC offer for uid: %s",
         params.uid,
-        params.baseline_name,
     )
 
-    baseline_artifact = get_active_baseline()
+    baseline_artifact = get_active_baseline(params.uid)
     if baseline_artifact is None:
         raise HTTPException(
             status_code=400,
             detail="No active baseline loaded. Upload/load one or place a valid baseline JSON in outputs/.",
         )
 
+    logger.info("uid: %s", params.uid)
+    logger.info("baseline_name: %s", baseline_artifact.get("baseline", {}).get("name"))
+
     config = get_pipeline_config()
 
-    pc = RTCPeerConnection()
+    pc = RTCPeerConnection(
+        configuration=RTCConfiguration(
+            iceServers=[RTCIceServer(urls="stun:stun.l.google.com:19302")]
+        )
+    )
     pcs.add(pc)
 
     feedback_channel: Dict[str, Any] = {"channel": None}
