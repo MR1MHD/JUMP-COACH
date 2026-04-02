@@ -150,7 +150,6 @@ import React, { useState } from "react";
 import React, { useState, useRef } from "react";
 >>>>>>> JumpCoachApp/master:src/navigation/screens/CreateAccount.tsx
 import {
-  StyleSheet,
   View,
   Image,
   TextInput,
@@ -160,13 +159,13 @@ import {
   ScrollView,
   ActivityIndicator,
   Platform,
-  Keyboard,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { Text } from "@react-navigation/elements";
 import Checkbox from "expo-checkbox";
-import { auth } from "../../../firebaseConfig";
+import { auth } from "../../../config/firebaseConfig";
 import { createUserWithEmailAndPassword } from "@firebase/auth";
+import { styles } from "../styles/CreateAccount";
 
 export function CreateAccount() {
   const [email, setEmail] = useState("");
@@ -236,8 +235,7 @@ export function CreateAccount() {
   return (
     <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-      keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
+      behavior={Platform.OS === "android" ? "padding" : "height"}
     >
       <ScrollView
         ref={scrollRef}
@@ -248,7 +246,7 @@ export function CreateAccount() {
         {/* Header Section */}
         <View style={styles.header}>
           <Image
-            source={require("../../../img/Jump.png")}
+            source={require("../../../../img/Jump.png")}
             style={styles.logo}
           />
           <Text style={styles.logoText}>JumpCoach</Text>
@@ -354,6 +352,7 @@ export function CreateAccount() {
   );
 }
 
+<<<<<<<< HEAD:Front-end/src/navigation/screens/CreateAccount.tsx
 const COLORS = {
   primary: "#00a4d3",
   textDark: "#333",
@@ -494,3 +493,5 @@ const styles = StyleSheet.create({
   },
 });
 >>>>>>> JumpCoachApp/master:src/navigation/screens/CreateAccount.tsx
+========
+>>>>>>>> JumpCoachApp/master:src/features/auth/screens/CreateAccount.tsx

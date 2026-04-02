@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "184399787266",
+    "project_id": "jumpcoachapp",
+    "storage_bucket": "jumpcoachapp.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:184399787266:android:cadfc911951e0c39f2fe1b",
+        "android_client_info": {
+          "package_name": "com.jumpcoachapp"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "184399787266-6rraul69e297ds1t5u71nvghughjuaej.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyADdrq-K6os0ebIv3VcFgkakyfboQVGI4Q"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "184399787266-6rraul69e297ds1t5u71nvghughjuaej.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

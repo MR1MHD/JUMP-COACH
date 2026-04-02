@@ -1,7 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import {
   Pressable,
-  StyleSheet,
   Text,
   TouchableOpacity,
   View,
@@ -21,10 +20,11 @@ import {
 } from "react-native-webrtc";
 import Tts from "react-native-tts";
 import { StreamingSummary } from "./StreamingSummary";
+import { API_ENDPOINTS, USE_TTS } from "../../../config/apiConfig";
+import { auth } from "../../../config/firebaseConfig";
+import { styles } from "../styles/Streaming";
 
 registerGlobals();
-
-const API_BASE = "http://10.144.112.123:7999";
 
 export function LiveStreaming() {
   const [facing, setFacing] = useState<"user" | "environment">("environment");
@@ -48,10 +48,21 @@ export function LiveStreaming() {
     scores: null,
   });
   const [latestFeedback, setLatestFeedback] = useState("");
-  const [usingTTS, setUsingTTS] = useState(true);
+  const [usingTTS, setUsingTTS] = useState(USE_TTS);
 
   const initializeCamera = async () => {
     try {
+      // Stop existing stream if any
+      if (localStreamRef.current) {
+        localStreamRef.current
+          .getTracks()
+          .forEach((track: MediaStreamTrack) => {
+            track.stop();
+          });
+        localStreamRef.current = null;
+        setLocalStream(null);
+      }
+
       console.log("Initializing camera preview...");
       const stream = await mediaDevices.getUserMedia({
         audio: false,
@@ -71,7 +82,7 @@ export function LiveStreaming() {
   };
 
   useEffect(() => {
-    if(usingTTS){
+    if (usingTTS) {
       Tts.setDefaultLanguage("en-US");
       Tts.setDefaultRate(0.5);
       Tts.setDefaultPitch(1.0);
@@ -104,7 +115,7 @@ export function LiveStreaming() {
         Tts.stop();
       }
     };
-  }, []);
+  }, [facing]);
 
   // Speak feedback from the data channel
   const speakFeedback = (data: any) => {
@@ -175,7 +186,7 @@ export function LiveStreaming() {
             duration: 600,
             useNativeDriver: true,
           }),
-        ])
+        ]),
       ).start();
     } else {
       pulse.stopAnimation();
@@ -185,7 +196,7 @@ export function LiveStreaming() {
 
   const waitForIceCandidates = (
     pc: RTCPeerConnection,
-    timeoutMs: number = 3000
+    timeoutMs: number = 3000,
   ): Promise<void> => {
     return new Promise((resolve) => {
       if (pc.iceGatheringState === "complete") {
@@ -214,7 +225,7 @@ export function LiveStreaming() {
 
   const fetchSummary = async (): Promise<any> => {
     try {
-      const res = await fetch(`${API_BASE}/api/v1/feedback/summary`);
+      const res = await fetch(API_ENDPOINTS.FEEDBACK_SUMMARY);
       if (!res.ok) {
         console.warn("Summary fetch failed:", res.status);
         return null;
@@ -235,7 +246,7 @@ export function LiveStreaming() {
 
       setStreaming(false);
       setLatestFeedback("");
-      if (usingTTS){
+      if (usingTTS) {
         Tts.stop();
       }
 
@@ -317,12 +328,10 @@ export function LiveStreaming() {
         console.log("ICE gathering state changed:", pc.iceGatheringState);
       };
 
-      localStreamRef.current
-        .getTracks()
-        .forEach((track: MediaStreamTrack) => {
-          console.log("Adding local track:", track.kind);
-          pc.addTrack(track, localStreamRef.current);
-        });
+      localStreamRef.current.getTracks().forEach((track: MediaStreamTrack) => {
+        console.log("Adding local track:", track.kind);
+        pc.addTrack(track, localStreamRef.current);
+      });
 
       // Create feedback data channel
       const feedbackChannel = pc.createDataChannel("feedback");
@@ -362,23 +371,25 @@ export function LiveStreaming() {
       await waitForIceCandidates(pc, 3000);
 
       if (!pc.localDescription) {
-        throw new Error(
-          "Local description is null after setLocalDescription."
-        );
+        throw new Error("Local description is null after setLocalDescription.");
+      }
+
+      const user = auth.currentUser;
+      if (!user) {
+        alert("You must be logged in!");
+        return;
       }
 
       const payload = {
         sdp: pc.localDescription.sdp,
         type: pc.localDescription.type,
+        uid: user.uid,
       };
 
-      console.log(
-        "Sending offer to backend:",
-        `${API_BASE}/api/v1/streams/offer`
-      );
+      console.log("Sending offer to backend:", API_ENDPOINTS.STREAMS_OFFER);
 
       setStatusMessage("Connecting to server…");
-      const res = await fetch(`${API_BASE}/api/v1/streams/offer`, {
+      const res = await fetch(API_ENDPOINTS.STREAMS_OFFER, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -402,7 +413,7 @@ export function LiveStreaming() {
         new RTCSessionDescription({
           sdp: answer.sdp,
           type: answer.type,
-        })
+        }),
       );
 
       console.log("Remote description applied successfully.");
@@ -447,7 +458,7 @@ export function LiveStreaming() {
   function toggleCameraFacing() {
     if (streaming) return;
     setFacing((current) =>
-      current === "environment" ? "user" : "environment"
+      current === "environment" ? "user" : "environment",
     );
   }
 
@@ -565,138 +576,3 @@ export function LiveStreaming() {
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "black",
-  },
-
-  camera: {
-    flex: 1,
-    backgroundColor: "black",
-  },
-
-  cameraPlaceholder: {
-    flex: 1,
-    backgroundColor: "black",
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: 24,
-  },
-
-  placeholderText: {
-    color: "rgba(255,255,255,0.7)",
-    fontSize: 16,
-    textAlign: "center",
-  },
-
-  controls: {
-    position: "absolute",
-    bottom: 40,
-    width: "100%",
-    flexDirection: "row",
-    justifyContent: "space-evenly",
-    alignItems: "center",
-  },
-
-  controlButton: {
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  controlLabel: {
-    color: "white",
-    fontSize: 12,
-    marginTop: 6,
-  },
-
-  recordButton: {
-    width: 80,
-    height: 80,
-    borderRadius: 80,
-    backgroundColor: "white",
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 3,
-    borderColor: "rgba(255,255,255,0.6)",
-  },
-
-  recordButtonConnecting: {
-    borderColor: "#ffcc00",
-  },
-
-  recordInnerCircle: {
-    width: 56,
-    height: 56,
-    borderRadius: 56,
-    backgroundColor: "red",
-  },
-
-  recordInnerCircleActive: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: "red",
-  },
-
-  recordLabel: {
-    color: "white",
-    fontSize: 13,
-    textAlign: "center",
-    marginTop: 8,
-  },
-
-  pressableDisabled: {
-    opacity: 0.4,
-    alignItems: "center",
-  },
-
-  timerContainer: {
-    position: "absolute",
-    top: 40,
-    alignSelf: "center",
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "rgba(0,0,0,0.6)",
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-  },
-
-  redDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 10,
-    backgroundColor: "red",
-    marginRight: 8,
-  },
-
-  timerText: {
-    color: "white",
-    fontSize: 18,
-    fontWeight: "600",
-  },
-
-  statusBanner: {
-    position: "absolute",
-    top: 90,
-    alignSelf: "center",
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 8,
-  },
-
-  statusBannerInfo: {
-    backgroundColor: "rgba(0,0,0,0.6)",
-  },
-
-  statusBannerError: {
-    backgroundColor: "rgba(255,0,0,0.7)",
-  },
-
-  statusBannerText: {
-    color: "white",
-    fontSize: 13,
-  },
-});

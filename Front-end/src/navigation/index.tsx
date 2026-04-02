@@ -6,14 +6,15 @@ import {
 } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 
-import { LoginScreen } from "./screens/Login";
-import { CreateAccount } from "./screens/CreateAccount";
-import { Dashboard } from "./screens/Dashboard";
-import { ResetPassword } from "./screens/ResetPassword";
-import { LiveStreaming } from "./screens/Streaming";
-import { Profile } from "./screens/Profile";
-import { Settings } from "./screens/Settings";
-import { NotFound } from "./screens/NotFound";
+import { LoginScreen } from "../features/auth/screens/Login";
+import { CreateAccount } from "../features/auth/screens/CreateAccount";
+import { Dashboard } from "../features/training/screens/Dashboard";
+import { ResetPassword } from "../features/auth/screens/ResetPassword";
+import { LiveStreaming } from "../features/training/screens/Streaming";
+import { Profile } from "./Profile";
+import { Settings } from "./Settings";
+import { NotFound } from "./NotFound";
+import { VideoUploadScreen } from "../features/training/screens/VideoUploadScreen";
 
 const authScreens = {
   LoginScreen: {
@@ -52,6 +53,13 @@ const appScreens = {
     screen: LiveStreaming,
     options: {
       title: "Analysis",
+      headerShown: false,
+    },
+  },
+  VideoUploadScreen: {
+    screen: VideoUploadScreen,
+    options: {
+      title: "Video Upload",
       headerShown: false,
     },
   },

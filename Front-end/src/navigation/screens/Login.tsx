@@ -123,7 +123,6 @@ import React, { useState } from "react";
 import React, { useState, useRef } from "react";
 >>>>>>> JumpCoachApp/master:src/navigation/screens/Login.tsx
 import {
-  StyleSheet,
   View,
   Image,
   TextInput,
@@ -137,7 +136,8 @@ import {
 import { useNavigation } from "@react-navigation/native";
 import { Text } from "@react-navigation/elements";
 import { signInWithEmailAndPassword } from "firebase/auth";
-import { auth } from "../../../firebaseConfig";
+import { auth } from "../../../config/firebaseConfig";
+import { styles } from "../styles/Login";
 
 export function LoginScreen() {
   const [email, setEmail] = useState("");
@@ -179,7 +179,7 @@ export function LoginScreen() {
       await signInWithEmailAndPassword(auth, email.trim(), password.trim());
       Alert.alert(
         "Welcome Back!",
-        "You have successfully signed in.\n" + password
+        "You have successfully signed in."
       );
     } catch (error: any) {
       let message = "Something went wrong. Please try again.";
@@ -204,8 +204,7 @@ export function LoginScreen() {
   return (
     <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-      keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
+      behavior={Platform.OS === "android" ? "padding" : "height"}
     >
       <ScrollView
         ref={scrollRef}
@@ -216,7 +215,7 @@ export function LoginScreen() {
         {/* Logo */}
         <View style={styles.header}>
           <Image
-            source={require("../../../img/Jump.png")}
+            source={require("../../../../img/Jump.png")}
             style={styles.logo}
           />
           <Text style={styles.logoText}>JumpCoach</Text>
@@ -297,6 +296,7 @@ export function LoginScreen() {
   );
 }
 
+<<<<<<<< HEAD:Front-end/src/navigation/screens/Login.tsx
 const COLORS = {
   primary: "#00a4d3",
   textDark: "#333",
@@ -412,3 +412,5 @@ const styles = StyleSheet.create({
   },
 });
 >>>>>>> JumpCoachApp/master:src/navigation/screens/Login.tsx
+========
+>>>>>>>> JumpCoachApp/master:src/features/auth/screens/Login.tsx
