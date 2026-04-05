@@ -20,7 +20,7 @@ import {
 } from "react-native-webrtc";
 import Tts from "react-native-tts";
 import { StreamingSummary } from "./StreamingSummary";
-import { API_ENDPOINTS } from "../../../config/apiConfig";
+import { API_ENDPOINTS, USE_TTS } from "../../../config/apiConfig";
 import { auth } from "../../../config/firebaseConfig";
 import { styles } from "../styles/Streaming";
 
@@ -48,10 +48,21 @@ export function LiveStreaming() {
     scores: null,
   });
   const [latestFeedback, setLatestFeedback] = useState("");
-  const [usingTTS, setUsingTTS] = useState(true);
+  const [usingTTS, setUsingTTS] = useState(USE_TTS);
 
   const initializeCamera = async () => {
     try {
+      // Stop existing stream if any
+      if (localStreamRef.current) {
+        localStreamRef.current
+          .getTracks()
+          .forEach((track: MediaStreamTrack) => {
+            track.stop();
+          });
+        localStreamRef.current = null;
+        setLocalStream(null);
+      }
+
       console.log("Initializing camera preview...");
       const stream = await mediaDevices.getUserMedia({
         audio: false,
@@ -104,7 +115,7 @@ export function LiveStreaming() {
         Tts.stop();
       }
     };
-  }, []);
+  }, [facing]);
 
   // Speak feedback from the data channel
   const speakFeedback = (data: any) => {
@@ -373,7 +384,6 @@ export function LiveStreaming() {
         sdp: pc.localDescription.sdp,
         type: pc.localDescription.type,
         uid: user.uid,
-        baseline_name: `${user.uid}_${Date.now()}_baseline.mp4`,
       };
 
       console.log("Sending offer to backend:", API_ENDPOINTS.STREAMS_OFFER);
@@ -566,4 +576,3 @@ export function LiveStreaming() {
     </SafeAreaView>
   );
 }
-

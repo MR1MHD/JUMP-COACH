@@ -5,22 +5,144 @@ import {
   Image,
   ActivityIndicator,
   ScrollView,
+  Alert,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import * as ImagePicker from "expo-image-picker";
+import * as VideoThumbnails from "expo-video-thumbnails";
+import FontAwesome6 from "@expo/vector-icons/FontAwesome6";
 import { signOut } from "firebase/auth";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { auth, db, storage } from "../../../config/firebaseConfig";
-import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
-import { collection, addDoc, serverTimestamp } from "firebase/firestore";
+import {
+  ref,
+  uploadBytesResumable,
+  getDownloadURL,
+  deleteObject,
+} from "firebase/storage";
+import {
+  collection,
+  addDoc,
+  serverTimestamp,
+  getDocs,
+  where,
+  orderBy,
+  limit,
+  query,
+  deleteDoc,
+  doc,
+  Timestamp,
+} from "firebase/firestore";
 import { API_ENDPOINTS } from "../../../config/apiConfig";
 import { styles, COLORS } from "../styles/Dashboard";
+
+type RecentUpload = {
+  id: string;
+  createdAt: Date | null;
+  videoUrl?: string;
+  storagePath?: string;
+};
 
 export function Dashboard() {
   const navigate = useNavigation();
   const [loading, setLoading] = useState(false);
+  const [refreshingUploads, setRefreshingUploads] = useState(false);
+  const [deletingUploadId, setDeletingUploadId] = useState<string | null>(null);
+  const [uploadingBackendId, setUploadingBackendId] = useState<string | null>(
+    null,
+  );
   const [statusMessage, setStatusMessage] = useState("");
+  const [recentUploads, setRecentUploads] = useState<RecentUpload[]>([]);
+  const [uploadThumbnails, setUploadThumbnails] = useState<
+    Record<string, string>
+  >({});
+
+  const formatUploadTime = (value: Date | null) => {
+    if (!value) return "Upload time unavailable";
+
+    return new Intl.DateTimeFormat("en-CA", {
+      hour: "numeric",
+      minute: "2-digit",
+      month: "short",
+      day: "numeric",
+    }).format(value);
+  };
+
+  const fetchRecentUploads = async (showLoader = true) => {
+    if (!auth.currentUser?.uid) return;
+
+    if (showLoader) setRefreshingUploads(true);
+
+    try {
+      const snapshot = await getDocs(
+        query(
+          collection(db, "uploads"),
+          where("userId", "==", auth.currentUser.uid),
+          orderBy("createdAt", "desc"),
+          limit(5),
+        ),
+      );
+
+      const uploads: RecentUpload[] = snapshot.docs.map((uploadDoc) => {
+        const data = uploadDoc.data() as {
+          createdAt?: { toDate?: () => Date };
+          videoUrl?: string;
+          storagePath?: string;
+        };
+
+        return {
+          id: uploadDoc.id,
+          createdAt: data.createdAt?.toDate?.() ?? null,
+          videoUrl: data.videoUrl,
+          storagePath: data.storagePath,
+        };
+      });
+
+      setRecentUploads(uploads);
+    } catch (error) {
+      console.error("Fetch recent uploads error:", error);
+      Alert.alert("Refresh failed", "Could not load recent uploads.");
+    } finally {
+      if (showLoader) setRefreshingUploads(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchRecentUploads();
+  }, []);
+
+  useEffect(() => {
+    const createThumbnails = async () => {
+      const nextThumbnails: Record<string, string> = {};
+
+      await Promise.all(
+        recentUploads.map(async (upload) => {
+          if (!upload.videoUrl) return;
+
+          try {
+            const { uri } = await VideoThumbnails.getThumbnailAsync(
+              upload.videoUrl,
+              {
+                time: 1000,
+              },
+            );
+            nextThumbnails[upload.id] = uri;
+          } catch (error) {
+            console.warn(
+              "Thumbnail generation failed for upload",
+              upload.id,
+              error,
+            );
+          }
+        }),
+      );
+
+      setUploadThumbnails(nextThumbnails);
+    };
+
+    createThumbnails();
+  }, [recentUploads]);
 
   /**
    * pickVideo function
@@ -75,28 +197,15 @@ export function Dashboard() {
     setStatusMessage("Preparing video…");
 
     try {
+      const filename = `videos/${user.uid}/${Date.now()}.mp4`;
+
       const response = await fetch(uriVid);
-      if (!response.ok) throw new Error("Could not read video file.");
+      if (!response.ok) {
+        throw new Error("Could not read video file.");
+      }
       const blob = await response.blob();
 
-      const filename = `videos/${user.uid}/${Date.now()}.mp4`;
       const storageRef = ref(storage, filename);
-
-      setStatusMessage("Uploading to cloud…");
-
-      const uploadTask = await uploadBytesResumable(storageRef, blob);
-      const downloadURL = await getDownloadURL(uploadTask.ref);
-
-      setStatusMessage("Saving upload info…");
-
-      await addDoc(collection(db, "uploads"), {
-        userId: user.uid,
-        videoUrl: downloadURL,
-        createdAt: serverTimestamp(),
-        type: "form_check",
-      });
-
-      setStatusMessage("Sending to analysis server…");
 
       const formdata = new FormData();
       formdata.append("file", {
@@ -106,15 +215,38 @@ export function Dashboard() {
       } as any);
       formdata.append("uid", user.uid);
 
-      const res = await fetch(API_ENDPOINTS.BASELINES_CREATE, {
-        method: "POST",
-        body: formdata,
+      setStatusMessage("Uploading…");
+
+      const [uploadTask, backendRes] = await Promise.all([
+        uploadBytesResumable(storageRef, blob),
+        fetch(API_ENDPOINTS.BASELINES_CREATE, {
+          method: "POST",
+          body: formdata,
+        }),
+      ]);
+
+      if (!backendRes.ok) {
+        throw new Error("Backend rejected the upload.");
+      }
+
+      const [downloadURL, data] = await Promise.all([
+        getDownloadURL(uploadTask.ref),
+        backendRes.json(),
+      ]);
+
+      console.log("Backend response:", data);
+
+      setStatusMessage("Saving upload info…");
+
+      await addDoc(collection(db, "uploads"), {
+        userId: user.uid,
+        videoUrl: downloadURL,
+        storagePath: filename,
+        createdAt: serverTimestamp(),
+        type: "form_check",
       });
 
-      if (!res.ok) throw new Error("Backend rejected the upload.");
-
-      const data = await res.json();
-      console.log("Backend response:", data);
+      await fetchRecentUploads(false);
 
       alert("Upload Successful!");
     } catch (error: any) {
@@ -132,6 +264,86 @@ export function Dashboard() {
     } finally {
       setLoading(false);
       setStatusMessage("");
+    }
+  };
+
+  const deleteUpload = async (upload: RecentUpload) => {
+    if (!upload.id) return;
+
+    setDeletingUploadId(upload.id);
+
+    try {
+      if (upload.storagePath || upload.videoUrl) {
+        await deleteObject(
+          ref(storage, upload.storagePath || upload.videoUrl || ""),
+        );
+      }
+
+      await deleteDoc(doc(db, "uploads", upload.id));
+      setRecentUploads((current) =>
+        current.filter((item) => item.id !== upload.id),
+      );
+    } catch (error) {
+      console.error("Delete upload error:", error);
+      Alert.alert("Delete failed", "Could not delete this upload.");
+    } finally {
+      setDeletingUploadId(null);
+    }
+  };
+
+  const confirmDeleteUpload = (upload: RecentUpload) => {
+    Alert.alert(
+      "Delete upload",
+      "Remove this upload from your recent history?",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: () => deleteUpload(upload),
+        },
+      ],
+    );
+  };
+
+  const uploadExistingToBackend = async (upload: RecentUpload) => {
+    if (!upload.videoUrl || !auth.currentUser?.uid) {
+      Alert.alert("Upload failed", "No video is available for this upload.");
+      return;
+    }
+
+    setUploadingBackendId(upload.id);
+
+    try {
+      const response = await fetch(upload.videoUrl);
+      if (!response.ok) {
+        throw new Error("Could not read uploaded video.");
+      }
+      const blob = await response.blob();
+
+      const formdata = new FormData();
+      formdata.append("file",{
+        uri: `${upload.videoUrl}`,
+        name: `${auth.currentUser.uid}_${Timestamp.now().seconds}.mp4`,
+        type: "video/mp4",
+      }as any);
+      formdata.append("uid", auth.currentUser.uid);
+
+      const backendResponse = await fetch(API_ENDPOINTS.BASELINES_CREATE, {
+        method: "POST",
+        body: formdata,
+      });
+
+      if (!backendResponse.ok) {
+        throw new Error("Backend rejected the upload.");
+      }
+
+      Alert.alert("Success", "Upload sent to backend.");
+    } catch (error) {
+      console.error("Upload existing to backend error:", error);
+      Alert.alert("Upload failed", "Could not upload this video to backend.");
+    } finally {
+      setUploadingBackendId(null);
     }
   };
 
@@ -155,16 +367,9 @@ export function Dashboard() {
 
         <Text style={styles.title}>Dashboard</Text>
 
-        <TouchableOpacity
-          style={[styles.primaryButton, loading && styles.disabledButton]}
-          onPress={() => navigate.navigate("BestFormVideoUpload")}
-          disabled={loading}
-        >
-          <Text style={styles.primaryButtonText}>Start New Live Session</Text>
-        </TouchableOpacity>
-
-        <View style={styles.spacerMd} />
-
+        <Text style={styles.subtitle}>
+          1. Upload or Record your best shooting form video
+        </Text>
         <TouchableOpacity
           style={[styles.primaryButton, loading && styles.disabledButton]}
           onPress={() => navigate.navigate("VideoUploadScreen")}
@@ -178,7 +383,9 @@ export function Dashboard() {
         <TouchableOpacity
           style={[styles.primaryButton, loading && styles.disabledButton]}
           onPress={pickVideo}
-          disabled={loading}
+          disabled={
+            loading || deletingUploadId !== null || uploadingBackendId !== null
+          }
         >
           {loading ? (
             <View style={styles.loadingRow}>
@@ -194,12 +401,133 @@ export function Dashboard() {
           )}
         </TouchableOpacity>
 
+        <View style={styles.spacerMd} />
+
+        <Text style={styles.subtitle}>
+          2. Start a live session and get real-time feedback
+        </Text>
+
+        <TouchableOpacity
+          style={[styles.primaryButton, loading && styles.disabledButton]}
+          onPress={() => navigate.navigate("BestFormVideoUpload")}
+          disabled={loading}
+        >
+          <Text style={styles.primaryButtonText}>Start New Live Session</Text>
+        </TouchableOpacity>
+
         <View style={styles.spacerLg} />
 
-        <Text style={styles.title}>Recent Uploads</Text>
+        <View style={styles.sectionHeader}>
+          <View>
+            <Text style={styles.title}>Recent Uploads</Text>
+            <Text style={styles.sectionCaption}>
+              Latest baseline uploads from your account
+            </Text>
+          </View>
+        </View>
 
         <View style={styles.recentUploadsBox}>
-          <Text style={styles.recentUploadsText}>No recent uploads</Text>
+          {recentUploads.length === 0 ? (
+            <View style={styles.emptyStateCard}>
+              <Text style={styles.emptyStateTitle}>No recent uploads yet</Text>
+              <Text style={styles.emptyStateText}>
+                Upload a shooting form video and it will appear here with its
+                upload time.
+              </Text>
+            </View>
+          ) : (
+            recentUploads.map((upload, index) => {
+              const isDeleting = deletingUploadId === upload.id;
+              const isUploadingBackend = uploadingBackendId === upload.id;
+
+              return (
+                <View
+                  key={upload.id}
+                  style={[
+                    styles.uploadCard,
+                    index === recentUploads.length - 1 && styles.uploadCardLast,
+                  ]}
+                >
+                  <View style={styles.thumbnailWrap}>
+                    {uploadThumbnails[upload.id] ? (
+                      <Image
+                        source={{ uri: uploadThumbnails[upload.id] }}
+                        style={styles.uploadThumbnail}
+                      />
+                    ) : (
+                      <View style={styles.thumbnailPlaceholder}>
+                        <ActivityIndicator
+                          size="small"
+                          color={COLORS.primaryDark}
+                        />
+                      </View>
+                    )}
+                  </View>
+
+                  <View style={styles.uploadTimeBlock}>
+                    <Text style={styles.uploadLabel}>Upload time</Text>
+                    <Text style={styles.uploadTimeValue}>
+                      {formatUploadTime(upload.createdAt)}
+                    </Text>
+                  </View>
+
+                  <View style={styles.cardActions}>
+                    <TouchableOpacity
+                      style={[
+                        styles.iconActionButton,
+                        isUploadingBackend && styles.disabledButton,
+                      ]}
+                      onPress={() => uploadExistingToBackend(upload)}
+                      disabled={
+                        isUploadingBackend ||
+                        isDeleting ||
+                        loading ||
+                        refreshingUploads ||
+                        !upload.videoUrl
+                      }
+                    >
+                      {isUploadingBackend ? (
+                        <ActivityIndicator
+                          size="small"
+                          color={COLORS.primaryDark}
+                        />
+                      ) : (
+                        <FontAwesome6
+                          name="cloud-arrow-up"
+                          size={14}
+                          color={COLORS.primaryDark}
+                        />
+                      )}
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={[
+                        styles.iconDeleteButton,
+                        isDeleting && styles.disabledButton,
+                      ]}
+                      onPress={() => confirmDeleteUpload(upload)}
+                      disabled={
+                        isDeleting ||
+                        isUploadingBackend ||
+                        loading ||
+                        refreshingUploads
+                      }
+                    >
+                      {isDeleting ? (
+                        <ActivityIndicator size="small" color={COLORS.danger} />
+                      ) : (
+                        <FontAwesome6
+                          name="trash"
+                          size={13}
+                          color={COLORS.danger}
+                        />
+                      )}
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              );
+            })
+          )}
         </View>
 
         <View style={styles.spacerLg} />

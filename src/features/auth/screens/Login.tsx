@@ -56,7 +56,7 @@ export function LoginScreen() {
       await signInWithEmailAndPassword(auth, email.trim(), password.trim());
       Alert.alert(
         "Welcome Back!",
-        "You have successfully signed in.\n" + password
+        "You have successfully signed in."
       );
     } catch (error: any) {
       let message = "Something went wrong. Please try again.";

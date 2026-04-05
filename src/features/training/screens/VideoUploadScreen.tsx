@@ -30,6 +30,7 @@ export function VideoUploadScreen() {
   const [loading, setLoading] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [cameraFacing, setCameraFacing] = useState<"front" | "back">("back");
 
   const player = useVideoPlayer(null, (p) => {
     p.loop = true;
@@ -170,6 +171,12 @@ export function VideoUploadScreen() {
     goToReview(normalizedUri);
   };
 
+  const toggleCameraFacing = () => {
+    if (!isRecording) {
+      setCameraFacing((current) => (current === "back" ? "front" : "back"));
+    }
+  };
+
   const isRecording = screenState === "recording";
   const isReview = screenState === "review";
 
@@ -184,7 +191,7 @@ export function VideoUploadScreen() {
           nativeControls={false}
         />
       ) : (
-        <CameraView ref={cameraRef} style={styles.camera} mode="video" facing="back" />
+        <CameraView ref={cameraRef} style={styles.camera} mode="video" facing={cameraFacing} />
       )}
 
       {(statusMessage || errorMessage) && (
@@ -231,14 +238,24 @@ export function VideoUploadScreen() {
         {isReview ? (
           <View style={styles.sideButton} />
         ) : (
-          <TouchableOpacity
-            onPress={pickFromLibrary}
-            disabled={isRecording}
-            style={isRecording ? styles.disabled : styles.sideButton}
-          >
-            <FontAwesome6 name="photo-film" size={24} color="white" />
-            <Text style={styles.label}>Library</Text>
-          </TouchableOpacity>
+          <View style={styles.sideButtonContainer}>
+            <TouchableOpacity
+              onPress={toggleCameraFacing}
+              disabled={isRecording || loading}
+              style={isRecording || loading ? styles.disabled : styles.sideButton}
+            >
+              <FontAwesome6 name="camera-rotate" size={24} color="white" />
+              <Text style={styles.label}>Flip</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={pickFromLibrary}
+              disabled={isRecording}
+              style={isRecording ? styles.disabled : styles.sideButton}
+            >
+              <FontAwesome6 name="photo-film" size={24} color="white" />
+              <Text style={styles.label}>Library</Text>
+            </TouchableOpacity>
+          </View>
         )}
 
       </View>

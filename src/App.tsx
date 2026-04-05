@@ -3,9 +3,10 @@ import { onAuthStateChanged, User } from "firebase/auth";
 import { auth } from "./config/firebaseConfig";
 import { Navigation } from "./misc";
 import * as SplashScreen from "expo-splash-screen";
+
 /**
  * Persistence Logic
- * * Logic generated with assistance from Gemini AI.
+ * Logic generated with assistance from Gemini AI.
  * Integrated and modified by: Florent
  * Date: February 2026
  */
@@ -17,10 +18,26 @@ export function App() {
     // This listener provides the persistence logic
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       setUser(user);
-      if (initializing) setInitializing(false);
+      if (initializing) {
+        setInitializing(false);
+      }
     });
 
-    return unsubscribe;
+    if (initializing) {
+      SplashScreen.preventAutoHideAsync();
+      SplashScreen.setOptions({ duration: 3000 });
+    }
+
+    const logoutTimer = setTimeout(() => {
+      if (user) {
+        auth.signOut();
+      }
+    }, 18000000); // 5 hours
+
+    return () => {
+      unsubscribe();
+      clearTimeout(logoutTimer);
+    };
   }, []);
 
   if (initializing) return null;

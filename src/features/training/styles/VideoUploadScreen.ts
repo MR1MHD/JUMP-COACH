@@ -27,6 +27,7 @@ export const styles = StyleSheet.create({
     alignItems: "center",
   },
   sideButton: { width: 56, alignItems: "center" },
+  sideButtonContainer: { flexDirection: "column", alignItems: "center", gap: 12 },
   disabled: { width: 56, alignItems: "center", opacity: 0.4 },
   label: { color: "white", fontSize: 12, marginTop: 6 },
 
