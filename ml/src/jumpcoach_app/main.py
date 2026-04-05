@@ -45,6 +45,11 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 logger.info("App started.")
 
+logging.getLogger("uvicorn").setLevel(logging.WARNING)
+logging.getLogger("aiortc").setLevel(logging.WARNING)
+logging.getLogger("aioice").setLevel(logging.WARNING)
+
+
 setup_feedback_logger()
 
 app = FastAPI(title="JumpCoach API", version="0.1.0")

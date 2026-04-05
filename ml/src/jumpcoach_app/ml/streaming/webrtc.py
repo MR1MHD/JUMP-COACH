@@ -30,11 +30,17 @@ latest_session_store: Dict[str, Any] = {
     "shots": [],
     "session_complete": False,
 }
+active_sessions_store: Dict[str, Dict[str, Any]] = {}
 
 
 def get_latest_session_store() -> Dict[str, Any]:
     """Return the latest session's accumulated feedback data."""
     return latest_session_store
+
+
+def get_session_store(uid: str) -> Optional[Dict[str, Any]]:
+    """Return a specific user's accumulated feedback data."""
+    return active_sessions_store.get(uid)
 
 
 class LiveFrameNormalizer:
@@ -238,12 +244,17 @@ async def process_video_track(
     feedback_channel: Dict[str, Any],
     baseline_artifact: Dict[str, Any],
     config: Dict[str, Any],
+    uid: str,
 ) -> None:
     """
     Process incoming video frames through the full pipeline.
     Accumulates all feedback and comparison data in the module-level session store.
     """
-    global latest_session_store
+    active_sessions_store[uid] = {
+        "total_shots_detected": 0,
+        "shots": [],
+        "session_complete": False,
+    }
 
     # Reset store for new session
     latest_session_store = {
@@ -298,7 +309,7 @@ async def process_video_track(
             )
 
             # Accumulate in session store (includes comparison data for scoring)
-            latest_session_store["shots"].append(
+            active_sessions_store[uid]["shots"].append(
                 {
                     "shot_id": result["shot_id"],
                     "all_feedback": result.get("all_feedback", []),
@@ -343,6 +354,10 @@ async def process_video_track(
         # Finalize the session store
         latest_session_store["total_shots_detected"] = total_detected
         latest_session_store["session_complete"] = True
+
+        if uid in active_sessions_store:
+            active_sessions_store[uid]["total_shots_detected"] = total_detected
+            active_sessions_store[uid]["session_complete"] = True
 
         logger.info(
             "Stream session finalized. total_shots_detected=%s",

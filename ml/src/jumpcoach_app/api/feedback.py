@@ -29,8 +29,8 @@ def get_feedback_log():
         )
 
 
-@router.get("/feedback/summary")
-def get_session_summary():
+@router.get("/feedback/summary/{uid")
+def get_session_summary(uid: str):
     """
     Generate and return a summary of the most recent streaming session.
 
@@ -45,7 +45,7 @@ def get_session_summary():
     from jumpcoach_app.ml.streaming.webrtc import get_latest_session_store
     from jumpcoach_app.ml.reporting.session_summary import compute_session_scores
 
-    session_store = get_latest_session_store()
+    session_store = get_latest_session_store(uid)
 
     if not session_store.get("session_complete", False):
         return {
