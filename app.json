@@ -2,7 +2,7 @@
   "expo": {
     "name": "JumpCoachApp",
     "slug": "JumpCoachApp",
-    "version": "1.0.0",
+    "version": "1.0.2",
     "orientation": "portrait",
     "icon": "./img/Jump.png",
     "userInterfaceStyle": "automatic",
