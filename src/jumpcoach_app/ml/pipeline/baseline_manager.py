@@ -21,6 +21,8 @@ active_baseline = {
     "source": None,
 }
 
+active_baselines_store: dict[str, dict] = {}
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent.parent.parent
 OUTPUTS_DIR = PROJECT_ROOT / "outputs" / "baselines"
 
@@ -125,6 +127,11 @@ def resolve_active_baseline_artifact(
     or auto-load from outputs/ if available.
     """
 
+    if uid and uid in active_baselines_store:
+        artifact = active_baselines_store[uid].get("artifact")
+        if artifact and _is_valid_baseline_artifact(artifact):
+            return artifact
+        
     if uid:
         path = get_baseline_path_from_db(uid)
         logger.info(
