@@ -123,6 +123,7 @@ async def offer(params: Offer):
                     feedback_channel=feedback_channel,
                     baseline_artifact=baseline_artifact,
                     config=config,
+                    uid=params.uid,
                 )
             )
 
