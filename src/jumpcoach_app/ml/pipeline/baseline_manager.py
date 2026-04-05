@@ -131,7 +131,7 @@ def resolve_active_baseline_artifact(
         artifact = active_baselines_store[uid].get("artifact")
         if artifact and _is_valid_baseline_artifact(artifact):
             return artifact
-        
+
     if uid:
         path = get_baseline_path_from_db(uid)
         logger.info(
