@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, useEffect } from "react";
 import {
   View,
   TouchableOpacity,
@@ -15,6 +15,9 @@ import { auth } from "../../../config/firebaseConfig";
 import * as ImagePicker from "expo-image-picker";
 import { API_ENDPOINTS } from "../../../config/apiConfig";
 import { styles } from "../styles/VideoUploadScreen";
+import { showEditor, isValidFile } from "react-native-video-trim";
+import  NativeVideoTrim  from "react-native-video-trim";
+import type { Spec } from "react-native-video-trim";
 
 type ScreenState = "preview" | "recording" | "review";
 
@@ -28,6 +31,7 @@ export function VideoUploadScreen() {
   const [screenState, setScreenState] = useState<ScreenState>("preview");
   const [recordedUri, setRecordedUri] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [isTrimming, setIsTrimming] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [cameraFacing, setCameraFacing] = useState<"front" | "back">("back");
@@ -35,6 +39,48 @@ export function VideoUploadScreen() {
   const player = useVideoPlayer(null, (p) => {
     p.loop = true;
   });
+
+  useEffect(() => {
+    const listeners: Array<{ remove: () => void }> = [];
+
+  listeners.push(
+    (NativeVideoTrim as unknown as Spec).onFinishTrimming(({ outputPath }) => {
+      const uri = outputPath.startsWith("file://")
+        ? outputPath
+        : `file://${outputPath}`;
+      setIsTrimming(false);
+      setRecordedUri(uri);
+      player.replace(uri);
+      player.loop = true;
+      player.play();
+      setScreenState("review");
+    })
+  );
+
+  listeners.push(
+    (NativeVideoTrim as unknown as Spec).onCancelTrimming(() => {
+      setIsTrimming(false);
+      player.play();
+    })
+  );
+
+  listeners.push(
+    (NativeVideoTrim as unknown as Spec).onCancel(() => {
+      setIsTrimming(false);
+      player.play();
+    })
+  );
+
+  listeners.push(
+    (NativeVideoTrim as unknown as Spec).onError(() => {
+      setIsTrimming(false);
+      setErrorMessage("Trimming failed. Please try again.");
+      player.play();
+    })
+  );
+
+    return () => listeners.forEach((l) => l.remove());
+  }, [player]);
 
   const goToReview = (uri: string) => {
     setRecordedUri(uri);
@@ -90,6 +136,33 @@ export function VideoUploadScreen() {
     setErrorMessage(null);
     setStatusMessage(null);
     setScreenState("preview");
+  };
+
+
+  const trimVideo = async () => {
+    if (!recordedUri) return;
+
+    const valid = await isValidFile(recordedUri);
+    if (!valid) {
+      setErrorMessage("Cannot trim this video file.");
+      return;
+    }
+
+    player.pause();
+    setIsTrimming(true);
+    setErrorMessage(null);
+
+    showEditor(recordedUri, {
+      maxDuration: 10 * 1000,
+      minDuration: 1 * 1000,
+      enableCancelDialog: false,
+      saveToPhoto: false,
+      openShareSheetOnFinish: false,
+      closeWhenFinish: true,
+      headerText: "Trim Video",
+      cancelButtonText: "Cancel",
+      saveButtonText: "Done",
+    });
   };
 
   const uploadVideo = async () => {
@@ -182,7 +255,6 @@ export function VideoUploadScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-
       {isReview && recordedUri ? (
         <VideoView
           player={player}
@@ -204,25 +276,26 @@ export function VideoUploadScreen() {
       )}
 
       <View style={styles.controls}>
-
-        
         <TouchableOpacity
           onPress={isReview ? discardVideo : () => navigation.goBack()}
-          disabled={loading}
-          style={loading ? styles.disabled : styles.sideButton}
+          disabled={loading || isTrimming}
+          style={loading || isTrimming ? styles.disabled : styles.sideButton}
         >
           <FontAwesome6 name={isReview ? "trash" : "xmark"} size={26} color="white" />
           <Text style={styles.label}>{isReview ? "Discard" : "Close"}</Text>
         </TouchableOpacity>
 
-        
         {isReview ? (
           <TouchableOpacity
             style={styles.recordButton}
             onPress={uploadVideo}
-            disabled={loading}
+            disabled={loading || isTrimming}
           >
-            <FontAwesome6 name="paper-plane" size={28} color={loading ? "grey" : "white"} />
+            {loading ? (
+              <ActivityIndicator size="small" color="grey" />
+            ) : (
+              <FontAwesome6 name="paper-plane" size={28} color={isTrimming ? "grey" : "white"} />
+            )}
           </TouchableOpacity>
         ) : (
           <TouchableOpacity
@@ -234,9 +307,19 @@ export function VideoUploadScreen() {
           </TouchableOpacity>
         )}
 
-        
         {isReview ? (
-          <View style={styles.sideButton} />
+          <TouchableOpacity
+            onPress={trimVideo}
+            disabled={loading || isTrimming}
+            style={loading || isTrimming ? styles.disabled : styles.sideButton}
+          >
+            {isTrimming ? (
+              <ActivityIndicator size="small" color="white" />
+            ) : (
+              <FontAwesome6 name="scissors" size={24} color="white" />
+            )}
+            <Text style={styles.label}>Trim</Text>
+          </TouchableOpacity>
         ) : (
           <View style={styles.sideButtonContainer}>
             <TouchableOpacity
@@ -257,7 +340,6 @@ export function VideoUploadScreen() {
             </TouchableOpacity>
           </View>
         )}
-
       </View>
     </SafeAreaView>
   );
