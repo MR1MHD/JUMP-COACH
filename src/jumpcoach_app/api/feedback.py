@@ -46,7 +46,7 @@ def get_session_summary(uid: str):
     from jumpcoach_app.ml.reporting.session_summary import compute_session_scores
 
     session_store = get_session_store(uid)
-    
+
     if session_store is None or not session_store.get("session_complete", False):
         return {
             "ready": False,
