@@ -1,9 +1,10 @@
 /**
  * API Configuration
  * Centralized configuration for API endpoints
+ * https://jumpcoach-api.canadacentral.cloudapp.azure.com
  */
 
-const API_BASE = "http://192.168.2.121:7999";
+const API_BASE = "https://jumpcoach-api.canadacentral.cloudapp.azure.com";
 
 export const USE_TTS = true;
 

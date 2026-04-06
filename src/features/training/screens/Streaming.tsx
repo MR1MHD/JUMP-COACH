@@ -225,7 +225,7 @@ export function LiveStreaming() {
 
   const fetchSummary = async (): Promise<any> => {
     try {
-      const res = await fetch(API_ENDPOINTS.FEEDBACK_SUMMARY);
+      const res = await fetch(`${API_ENDPOINTS.FEEDBACK_SUMMARY}/${auth.currentUser?.uid}`);
       if (!res.ok) {
         console.warn("Summary fetch failed:", res.status);
         return null;
