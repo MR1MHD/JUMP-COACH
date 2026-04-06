@@ -29,7 +29,7 @@ def get_feedback_log():
         )
 
 
-@router.get("/feedback/summary/{uid")
+@router.get("/feedback/summary/{uid}")
 def get_session_summary(uid: str):
     """
     Generate and return a summary of the most recent streaming session.
