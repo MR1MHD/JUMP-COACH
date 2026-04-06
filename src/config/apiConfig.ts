@@ -1,6 +1,7 @@
 /**
  * API Configuration
  * Centralized configuration for API endpoints
+ * https://jumpcoach-api.canadacentral.cloudapp.azure.com
  */
 
 const API_BASE = "https://jumpcoach-api.canadacentral.cloudapp.azure.com";
