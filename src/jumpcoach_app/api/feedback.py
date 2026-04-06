@@ -42,12 +42,12 @@ def get_session_summary(uid: str):
 
     Should be called by the frontend after the stream has ended.
     """
-    from jumpcoach_app.ml.streaming.webrtc import get_latest_session_store
+    from jumpcoach_app.ml.streaming.webrtc import get_session_store
     from jumpcoach_app.ml.reporting.session_summary import compute_session_scores
 
-    session_store = get_latest_session_store(uid)
-
-    if not session_store.get("session_complete", False):
+    session_store = get_session_store(uid)
+    
+    if session_store is None or not session_store.get("session_complete", False):
         return {
             "ready": False,
             "message": "No completed session available yet.",
