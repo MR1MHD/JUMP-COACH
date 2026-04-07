@@ -49,7 +49,7 @@ export function ResetPassword() {
       await sendPasswordResetEmail(auth, email.trim());
       Alert.alert(
         "Email Sent",
-        "A password reset link has been sent to your email.",
+        "A password reset link has been sent to your email, please check the SPAM box.",
       );
       navigation.goBack();
     } catch (error: any) {
