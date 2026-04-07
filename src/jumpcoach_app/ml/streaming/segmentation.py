@@ -503,7 +503,7 @@ class ApexShotSegmenter:
             self.frames_since_wrist_improved = 0
             self.last_wrist_improvement_timestamp_ms = timestamp_ms
 
-            logger.info(
+            logger.debug(
                 "ASCENDING started at %s ms (side=%s, wrist_y=%.4f)",
                 timestamp_ms,
                 side,
@@ -652,7 +652,7 @@ class ApexShotSegmenter:
                     wrist_minus_shoulder=wrist_minus_shoulder,
                 )
 
-                logger.info(
+                logger.debug(
                     "SHOT CONFIRMED | start=%s ms | release=%s ms | side=%s | "
                     "excursion=%.4f | elbow_at_apex=%.1f | knee_at_apex=%.1f",
                     start_ts,
@@ -759,7 +759,7 @@ class ApexShotSegmenter:
                 start_ts = self.shot_start_timestamp_ms
                 release_ts = self.release_timestamp_ms
 
-                logger.info(
+                logger.debug(
                     "SHOT COMPLETE | start=%s ms | release=%s ms | end=%s ms",
                     start_ts,
                     release_ts,
@@ -788,7 +788,7 @@ class ApexShotSegmenter:
             start_ts = self.shot_start_timestamp_ms
             release_ts = self.release_timestamp_ms
 
-            logger.info(
+            logger.debug(
                 "SHOT COMPLETE (timeout) | start=%s ms | release=%s ms | end=%s ms",
                 start_ts,
                 release_ts,
@@ -998,7 +998,7 @@ class ApexShotSegmenter:
             start_ts = self.shot_start_timestamp_ms
             release_ts = self.release_timestamp_ms
 
-            logger.info(
+            logger.debug(
                 "SHOT COMPLETE (pose lost) | start=%s ms | release=%s ms | end=%s ms",
                 start_ts,
                 release_ts,

@@ -22,7 +22,7 @@ def setup_feedback_logger_for_uid(uid: str) -> logging.Logger:
     feedback_logger.propagate = False
 
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    feedback_log_file = Path(f"outputs/feedback_{uid}_{timestamp}.txt")
+    feedback_log_file = Path(f"outputs/feedbacks/feedback_{uid}_{timestamp}.txt")
     feedback_log_file.parent.mkdir(parents=True, exist_ok=True)
 
     feedback_handler = logging.FileHandler(

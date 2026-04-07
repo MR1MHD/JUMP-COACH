@@ -61,7 +61,7 @@ def infer_pose_sequence(
     # Ensure deterministic order (by timestamp)
     frames_sorted = sorted(
         frames,
-        key=lambda f: int(f.get("timestamp_ms" or 0)) if isinstance(f, dict) else 0,
+        key=lambda f: int(f.get("timestamp_ms") or 0) if isinstance(f, dict) else 0,
     )
 
     logger.info(f"infer_pose_sequence: running pose on {len(frames_sorted)} frames")

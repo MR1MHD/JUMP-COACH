@@ -15,7 +15,7 @@ from jumpcoach_app.log_management.core import init_db
 # Set-up logger
 log_filename = f"run_{datetime.datetime.now().strftime('%Y%m%d_%H_%M_%S')}.log"
 logging.basicConfig(
-    level=logging.DEBUG,
+    level=logging.INFO,
     format="%(asctime)s - %(levelname)s - %(name)s - %(message)s",
     handlers=[
         logging.FileHandler(log_filename, encoding="utf-8"),
