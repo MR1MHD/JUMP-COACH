@@ -18,7 +18,6 @@ from jumpcoach_app.ml.streaming.session import PracticeSessionAnalyzer
 
 
 logger = logging.getLogger(__name__)
-feedback_logger = logging.getLogger("feedback_logger")
 
 
 # ── Session feedback store ──────────────────────────────────────────
@@ -170,6 +169,7 @@ def _process_completed_shot(
     config: Dict[str, Any],
     shot_id: int,
     completed_shot: Dict[str, Any],
+    uid_logger: logging.Logger,
 ) -> Dict[str, Any]:
     """
     Build shot artifact, compare to baseline, generate feedback.
@@ -221,19 +221,19 @@ def _process_completed_shot(
         len(prioritized),
     )
 
-    feedback_logger.info("Shot %s", shot_id)
+    uid_logger.info("Shot %s", shot_id)
 
     if all_messages:
-        feedback_logger.info("All feedback (%s items):", len(all_messages))
+        uid_logger.info("All feedback (%s items):", len(all_messages))
         for item in all_messages:
-            feedback_logger.info("  - %s", item)
-        feedback_logger.info("TTS feedback (%s items):", len(tts_messages))
+            uid_logger.info("  - %s", item)
+        uid_logger.info("TTS feedback (%s items):", len(tts_messages))
         for item in tts_messages:
-            feedback_logger.info("  * %s", item)
+            uid_logger.info("  * %s", item)
     else:
-        feedback_logger.info("Feedback: none")
+        uid_logger.info("Feedback: none")
 
-    feedback_logger.info("--------------------------------------")
+    uid_logger.info("--------------------------------------")
 
     return result
 
@@ -266,24 +266,33 @@ async def process_video_track(
     session = PracticeSessionAnalyzer(config=config)
     normalizer = LiveFrameNormalizer(config=config)
 
+    from jumpcoach_app.log_management.core import setup_feedback_logger_for_uid
+    uid_logger = setup_feedback_logger_for_uid(uid)
+
     logger.info("Starting live video processing pipeline.")
 
     try:
         while True:
             frame = await track.recv()
-
-            image_bgr = frame.to_ndarray(format="bgr24")
             source_timestamp_ms = _extract_frame_time_ms(frame)
 
-            pipeline_frame = normalizer.normalize_frame(
-                image_bgr=image_bgr,
-                source_timestamp_ms=source_timestamp_ms,
+            def _process_frame_sync(f, src_ts):
+                img_bgr = f.to_ndarray(format="bgr24")
+                p_frame = normalizer.normalize_frame(
+                    image_bgr=img_bgr,
+                    source_timestamp_ms=src_ts,
+                )
+                if p_frame is None:
+                    return None
+                return session.add_frame(p_frame)
+
+            loop = asyncio.get_event_loop()
+            completed_shot = await loop.run_in_executor(
+                None,
+                _process_frame_sync,
+                frame,
+                source_timestamp_ms,
             )
-
-            if pipeline_frame is None:
-                continue
-
-            completed_shot = session.add_frame(pipeline_frame)
 
             if completed_shot is None:
                 continue
@@ -306,6 +315,7 @@ async def process_video_track(
                 config,
                 shot_id,
                 completed_shot,
+                uid_logger,
             )
 
             # Accumulate in session store (includes comparison data for scoring)
@@ -364,10 +374,10 @@ async def process_video_track(
             total_detected,
         )
 
-        feedback_logger.info(
+        uid_logger.info(
             "Session complete. Total shots detected: %s", total_detected
         )
-        feedback_logger.info("======================================")
+        uid_logger.info("======================================")
 
         channel = feedback_channel.get("channel")
         if channel is not None and channel.readyState == "open":
