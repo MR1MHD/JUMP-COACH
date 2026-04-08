@@ -39,13 +39,6 @@ app.include_router(feedback.router, prefix="/api/v1", tags=["feedback"])
 @app.on_event("startup")
 def startup_event():
     init_db()
-    if baseline_manager.try_load_latest_output_baseline():
-        logger.info(
-            "Startup baseline ready. source=%s",
-            baseline.active_baseline["source"],
-        )
-    else:
-        logger.info("No baseline auto-loaded from outputs/ at startup.")
 
 
 @app.get("/")
