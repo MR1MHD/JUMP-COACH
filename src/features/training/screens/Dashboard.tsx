@@ -322,11 +322,11 @@ export function Dashboard() {
       const blob = await response.blob();
 
       const formdata = new FormData();
-      formdata.append("file",{
+      formdata.append("file", {
         uri: `${upload.videoUrl}`,
         name: `${auth.currentUser.uid}_${Timestamp.now().seconds}.mp4`,
         type: "video/mp4",
-      }as any);
+      } as any);
       formdata.append("uid", auth.currentUser.uid);
 
       const backendResponse = await fetch(API_ENDPOINTS.BASELINES_CREATE, {

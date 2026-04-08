@@ -9,16 +9,34 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import { CameraView, useCameraPermissions, useMicrophonePermissions } from "expo-camera";
-import * as KeepAwake from "expo-keep-awake";
 import { useVideoPlayer, VideoView } from "expo-video";
 import FontAwesome6 from "@expo/vector-icons/FontAwesome6";
-import { auth } from "../../../config/firebaseConfig";
+import { auth, db, storage } from "../../../config/firebaseConfig";
 import * as ImagePicker from "expo-image-picker";
 import { API_ENDPOINTS } from "../../../config/apiConfig";
 import { styles } from "../styles/VideoUploadScreen";
 import { showEditor, isValidFile } from "react-native-video-trim";
-import  NativeVideoTrim  from "react-native-video-trim";
+import NativeVideoTrim from "react-native-video-trim";
 import type { Spec } from "react-native-video-trim";
+import {
+  ref,
+  uploadBytesResumable,
+  getDownloadURL,
+  deleteObject,
+} from "firebase/storage";
+import {
+  collection,
+  addDoc,
+  serverTimestamp,
+  getDocs,
+  where,
+  orderBy,
+  limit,
+  query,
+  deleteDoc,
+  doc,
+  Timestamp,
+} from "firebase/firestore";
 
 type ScreenState = "preview" | "recording" | "review";
 
@@ -36,49 +54,95 @@ export function VideoUploadScreen() {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [cameraFacing, setCameraFacing] = useState<"front" | "back">("back");
+  const [seconds, setSeconds] = useState(0);
+  const secondsRef = useRef(0);
 
   const player = useVideoPlayer(null, (p) => {
     p.loop = true;
   });
 
+  const isRecording = screenState === "recording";
+  const isReview = screenState === "review";
+
+  useEffect(() => {
+    secondsRef.current = seconds;
+  }, [seconds]);
+
+  useEffect(() => {
+    let interval: NodeJS.Timeout | null = null;
+
+    if (isRecording) {
+      interval = setInterval(() => {
+        setSeconds((s) => s + 1);
+      }, 1000);
+    } else {
+      setSeconds(0);
+    }
+
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [isRecording]);
+
+
+  function formatTime(totalSeconds: number) {
+    const m = Math.floor(totalSeconds / 60).toString().padStart(2, "0");
+    const s = (totalSeconds % 60).toString().padStart(2, "0");
+    return `${m}:${s}`;
+  }
+
+
+  function timer() {
+    return (
+      <View style={styles.timerContainer}>
+        <View style={styles.redDot} />
+        <Text style={styles.timerText}>
+          {isRecording
+            ? formatTime(seconds)
+            : "00:00"}
+        </Text>
+      </View>
+    );
+  }
+
   useEffect(() => {
     const listeners: Array<{ remove: () => void }> = [];
 
-  listeners.push(
-    (NativeVideoTrim as unknown as Spec).onFinishTrimming(({ outputPath }) => {
-      const uri = outputPath.startsWith("file://")
-        ? outputPath
-        : `file://${outputPath}`;
-      setIsTrimming(false);
-      setRecordedUri(uri);
-      player.replace(uri);
-      player.loop = true;
-      player.play();
-      setScreenState("review");
-    })
-  );
+    listeners.push(
+      (NativeVideoTrim as unknown as Spec).onFinishTrimming(({ outputPath }) => {
+        const uri = outputPath.startsWith("file://")
+          ? outputPath
+          : `file://${outputPath}`;
+        setIsTrimming(false);
+        setRecordedUri(uri);
+        player.replace(uri);
+        player.loop = true;
+        player.play();
+        setScreenState("review");
+      })
+    );
 
-  listeners.push(
-    (NativeVideoTrim as unknown as Spec).onCancelTrimming(() => {
-      setIsTrimming(false);
-      player.play();
-    })
-  );
+    listeners.push(
+      (NativeVideoTrim as unknown as Spec).onCancelTrimming(() => {
+        setIsTrimming(false);
+        player.play();
+      })
+    );
 
-  listeners.push(
-    (NativeVideoTrim as unknown as Spec).onCancel(() => {
-      setIsTrimming(false);
-      player.play();
-    })
-  );
+    listeners.push(
+      (NativeVideoTrim as unknown as Spec).onCancel(() => {
+        setIsTrimming(false);
+        player.play();
+      })
+    );
 
-  listeners.push(
-    (NativeVideoTrim as unknown as Spec).onError(() => {
-      setIsTrimming(false);
-      setErrorMessage("Trimming failed. Please try again.");
-      player.play();
-    })
-  );
+    listeners.push(
+      (NativeVideoTrim as unknown as Spec).onError(() => {
+        setIsTrimming(false);
+        setErrorMessage("Trimming failed. Please try again.");
+        player.play();
+      })
+    );
 
     return () => listeners.forEach((l) => l.remove());
   }, [player]);
@@ -108,9 +172,6 @@ export function VideoUploadScreen() {
     setErrorMessage(null);
     setStatusMessage(null);
     setScreenState("recording");
-    
-    // Keep screen on during recording
-    KeepAwake.activateKeepAwakeAsync().catch(() => {});
 
     try {
       const result = await cameraRef.current.recordAsync({ maxDuration: 60 });
@@ -130,22 +191,16 @@ export function VideoUploadScreen() {
     }
   };
 
-  const stopRecording = async () => {
+  const stopRecording = () => {
     cameraRef.current?.stopRecording();
-    
-    // Allow screen to sleep again
-    KeepAwake.deactivateKeepAwakeAsync().catch(() => {});
   };
 
-  const discardVideo = async () => {
+  const discardVideo = () => {
     player.pause();
     setRecordedUri(null);
     setErrorMessage(null);
     setStatusMessage(null);
     setScreenState("preview");
-    
-    // Allow screen to sleep again
-    KeepAwake.deactivateKeepAwakeAsync().catch(() => {});
   };
 
 
@@ -187,12 +242,21 @@ export function VideoUploadScreen() {
     setStatusMessage("Preparing video…");
 
     try {
+      // Read the recorded video into a blob
       const response = await fetch(recordedUri);
       if (!response.ok) throw new Error("read video");
-
-      setStatusMessage("Sending to analysis server…");
+      const blob = await response.blob();
 
       const filename = `videos/${user.uid}/${Date.now()}.mp4`;
+
+      // Upload blob to Firebase Storage
+      setStatusMessage("Uploading to storage…");
+      const storageRef = ref(storage, filename);
+      const uploadTask = await uploadBytesResumable(storageRef, blob);
+      const downloadURL = await getDownloadURL(uploadTask.ref);
+
+      // Send to backend API in parallel
+      setStatusMessage("Sending to analysis server…");
       const formdata = new FormData();
       formdata.append("file", {
         uri: recordedUri,
@@ -214,6 +278,16 @@ export function VideoUploadScreen() {
 
       const data = await res.json();
       console.log("Backend response:", data);
+
+      // Save metadata to Firestore
+      setStatusMessage("Saving upload info…");
+      await addDoc(collection(db, "uploads"), {
+        userId: user.uid,
+        videoUrl: downloadURL,
+        storagePath: filename,
+        createdAt: serverTimestamp(),
+        type: "form_check",
+      });
 
       Alert.alert("Success", "Your video was uploaded successfully!", [
         { text: "OK", onPress: () => navigation.goBack() },
@@ -260,8 +334,7 @@ export function VideoUploadScreen() {
     }
   };
 
-  const isRecording = screenState === "recording";
-  const isReview = screenState === "review";
+
 
   return (
     <SafeAreaView style={styles.container}>
@@ -275,7 +348,7 @@ export function VideoUploadScreen() {
       ) : (
         <CameraView ref={cameraRef} style={styles.camera} mode="video" facing={cameraFacing} />
       )}
-
+      {timer()}
       {(statusMessage || errorMessage) && (
         <View style={[styles.banner, errorMessage ? styles.bannerError : styles.bannerInfo]}>
           {loading && !errorMessage && (
@@ -297,23 +370,29 @@ export function VideoUploadScreen() {
 
         {isReview ? (
           <TouchableOpacity
-            style={styles.recordButton}
             onPress={uploadVideo}
             disabled={loading || isTrimming}
+            style={loading || isTrimming ? styles.disabled : styles.sideButton}
           >
             {loading ? (
-              <ActivityIndicator size="small" color="grey" />
+              <ActivityIndicator color="white" />
             ) : (
-              <FontAwesome6 name="paper-plane" size={28} color={isTrimming ? "grey" : "white"} />
+              <FontAwesome6 iconStyle="solid" name="paper-plane" size={24} color="white" />
             )}
+            <Text style={styles.label}>Send</Text>
           </TouchableOpacity>
         ) : (
           <TouchableOpacity
-            style={styles.recordButton}
             onPress={isRecording ? stopRecording : startRecording}
-            disabled={loading}
+            style={styles.recordButton}
+            disabled={loading || isTrimming}
           >
-            <View style={[styles.recordInner, isRecording && styles.recordInnerActive]} />
+            <View
+              style={[
+                styles.recordInner,
+                isRecording && styles.recordInnerActive,
+              ]}
+            />
           </TouchableOpacity>
         )}
 

@@ -265,7 +265,7 @@ export function LiveStreaming() {
         pcRef.current.getSenders().forEach((sender) => {
           try {
             sender.track?.stop();
-          } catch {}
+          } catch { }
         });
         pcRef.current.close();
         pcRef.current = null;
@@ -455,7 +455,7 @@ export function LiveStreaming() {
     } else {
 
       // Keep screen on during recording
-      KeepAwake.activateKeepAwakeAsync(); 
+      KeepAwake.activateKeepAwakeAsync();
       await startStreaming();
     }
   };

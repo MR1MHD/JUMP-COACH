@@ -43,4 +43,28 @@ export const styles = StyleSheet.create({
   },
   recordInner: { width: 56, height: 56, borderRadius: 28, backgroundColor: "red" },
   recordInnerActive: { width: 32, height: 32, borderRadius: 8 },
+
+  timerContainer: {
+    position: "absolute",
+    top: 40,
+    alignSelf: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(0,0,0,0.6)",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  redDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 10,
+    backgroundColor: "red",
+    marginRight: 8,
+  },
+  timerText: {
+    color: "white",
+    fontSize: 18,
+    fontWeight: "600",
+  },
 });
