@@ -226,7 +226,9 @@ export function LiveStreaming() {
 
   const fetchSummary = async (): Promise<any> => {
     try {
-      const res = await fetch(`${API_ENDPOINTS.FEEDBACK_SUMMARY}/${auth.currentUser?.uid}`);
+      const res = await fetch(
+        `${API_ENDPOINTS.FEEDBACK_SUMMARY}/${auth.currentUser?.uid}`,
+      );
       if (!res.ok) {
         console.warn("Summary fetch failed:", res.status);
         return null;
@@ -272,7 +274,7 @@ export function LiveStreaming() {
       }
 
       // Give the backend time to finalize the session
-      await new Promise((resolve) => setTimeout(resolve, 2000));
+      await new Promise((resolve) => setTimeout(resolve, 10000));
 
       // Fetch the summary scores
       const scores = await fetchSummary();
