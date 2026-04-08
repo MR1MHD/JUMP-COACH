@@ -10,6 +10,7 @@ import {
 import { useNavigation } from "@react-navigation/native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import FontAwesome6 from "@expo/vector-icons/FontAwesome6";
+import * as KeepAwake from "expo-keep-awake";
 import {
   RTCPeerConnection,
   RTCSessionDescription,
@@ -450,7 +451,11 @@ export function LiveStreaming() {
 
     if (streaming) {
       stopStreaming();
+      KeepAwake.deactivateKeepAwakeAsync();
     } else {
+
+      // Keep screen on during recording
+      KeepAwake.activateKeepAwakeAsync(); 
       await startStreaming();
     }
   };
@@ -486,21 +491,6 @@ export function LiveStreaming() {
   }
 
   function statusBanner() {
-    if (!statusMessage && !errorMessage) return null;
-
-    const isError = !!errorMessage;
-    const text = errorMessage || statusMessage;
-
-    return (
-      <View
-        style={[
-          styles.statusBanner,
-          isError ? styles.statusBannerError : styles.statusBannerInfo,
-        ]}
-      >
-        <Text style={styles.statusBannerText}>{text}</Text>
-      </View>
-    );
   }
 
   useEffect(() => {

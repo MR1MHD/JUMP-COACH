@@ -9,6 +9,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import { CameraView, useCameraPermissions, useMicrophonePermissions } from "expo-camera";
+import * as KeepAwake from "expo-keep-awake";
 import { useVideoPlayer, VideoView } from "expo-video";
 import FontAwesome6 from "@expo/vector-icons/FontAwesome6";
 import { auth } from "../../../config/firebaseConfig";
@@ -107,6 +108,9 @@ export function VideoUploadScreen() {
     setErrorMessage(null);
     setStatusMessage(null);
     setScreenState("recording");
+    
+    // Keep screen on during recording
+    KeepAwake.activateKeepAwakeAsync().catch(() => {});
 
     try {
       const result = await cameraRef.current.recordAsync({ maxDuration: 60 });
@@ -126,16 +130,22 @@ export function VideoUploadScreen() {
     }
   };
 
-  const stopRecording = () => {
+  const stopRecording = async () => {
     cameraRef.current?.stopRecording();
+    
+    // Allow screen to sleep again
+    KeepAwake.deactivateKeepAwakeAsync().catch(() => {});
   };
 
-  const discardVideo = () => {
+  const discardVideo = async () => {
     player.pause();
     setRecordedUri(null);
     setErrorMessage(null);
     setStatusMessage(null);
     setScreenState("preview");
+    
+    // Allow screen to sleep again
+    KeepAwake.deactivateKeepAwakeAsync().catch(() => {});
   };
 
 
