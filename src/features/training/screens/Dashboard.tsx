@@ -13,7 +13,8 @@ import * as ImagePicker from "expo-image-picker";
 import * as VideoThumbnails from "expo-video-thumbnails";
 import FontAwesome6 from "@expo/vector-icons/FontAwesome6";
 import { signOut } from "firebase/auth";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
+import { useFocusEffect } from "@react-navigation/native";
 import { auth, db, storage } from "../../../config/firebaseConfig";
 import {
   ref,
@@ -111,6 +112,17 @@ export function Dashboard() {
   useEffect(() => {
     fetchRecentUploads();
   }, []);
+
+  // Refresh when returning from VideoUploadScreen - with delay for backend processing
+  useFocusEffect(
+    useCallback(() => {
+      const timer = setTimeout(() => {
+        fetchRecentUploads();
+      }, 3000); // 3 second delay for backend
+
+      return () => clearTimeout(timer);
+    }, []),
+  );
 
   useEffect(() => {
     const createThumbnails = async () => {
