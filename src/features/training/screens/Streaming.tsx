@@ -10,6 +10,7 @@ import {
 import { useNavigation } from "@react-navigation/native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import FontAwesome6 from "@expo/vector-icons/FontAwesome6";
+import * as KeepAwake from "expo-keep-awake";
 import {
   RTCPeerConnection,
   RTCSessionDescription,
@@ -225,7 +226,9 @@ export function LiveStreaming() {
 
   const fetchSummary = async (): Promise<any> => {
     try {
-      const res = await fetch(`${API_ENDPOINTS.FEEDBACK_SUMMARY}/${auth.currentUser?.uid}`);
+      const res = await fetch(
+        `${API_ENDPOINTS.FEEDBACK_SUMMARY}/${auth.currentUser?.uid}`,
+      );
       if (!res.ok) {
         console.warn("Summary fetch failed:", res.status);
         return null;
@@ -264,14 +267,14 @@ export function LiveStreaming() {
         pcRef.current.getSenders().forEach((sender) => {
           try {
             sender.track?.stop();
-          } catch {}
+          } catch { }
         });
         pcRef.current.close();
         pcRef.current = null;
       }
 
       // Give the backend time to finalize the session
-      await new Promise((resolve) => setTimeout(resolve, 2000));
+      await new Promise((resolve) => setTimeout(resolve, 10000));
 
       // Fetch the summary scores
       const scores = await fetchSummary();
@@ -450,7 +453,11 @@ export function LiveStreaming() {
 
     if (streaming) {
       stopStreaming();
+      KeepAwake.deactivateKeepAwakeAsync();
     } else {
+
+      // Keep screen on during recording
+      KeepAwake.activateKeepAwakeAsync();
       await startStreaming();
     }
   };
@@ -486,21 +493,6 @@ export function LiveStreaming() {
   }
 
   function statusBanner() {
-    if (!statusMessage && !errorMessage) return null;
-
-    const isError = !!errorMessage;
-    const text = errorMessage || statusMessage;
-
-    return (
-      <View
-        style={[
-          styles.statusBanner,
-          isError ? styles.statusBannerError : styles.statusBannerInfo,
-        ]}
-      >
-        <Text style={styles.statusBannerText}>{text}</Text>
-      </View>
-    );
   }
 
   useEffect(() => {
