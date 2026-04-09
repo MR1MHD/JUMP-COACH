@@ -1,6 +1,6 @@
 import datetime
 import logging
-from pathlib import Path
+#from pathlib import Path
 
 import uvicorn
 from fastapi import FastAPI
@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from jumpcoach_app.api import baseline
 from jumpcoach_app.api import stream
 from jumpcoach_app.api import feedback
-from jumpcoach_app.ml.pipeline import baseline_manager
+#from jumpcoach_app.ml.pipeline import baseline_manager
 from jumpcoach_app.log_management.core import init_db
 
 
