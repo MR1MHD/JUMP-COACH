@@ -8,6 +8,7 @@ import asyncio
 import json
 import logging
 import time
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, Optional
 
 import cv2
@@ -18,7 +19,6 @@ from jumpcoach_app.ml.streaming.session import PracticeSessionAnalyzer
 
 
 logger = logging.getLogger(__name__)
-feedback_logger = logging.getLogger("feedback_logger")
 
 
 # ── Session feedback store ──────────────────────────────────────────
@@ -170,6 +170,7 @@ def _process_completed_shot(
     config: Dict[str, Any],
     shot_id: int,
     completed_shot: Dict[str, Any],
+    uid_logger: logging.Logger,
 ) -> Dict[str, Any]:
     """
     Build shot artifact, compare to baseline, generate feedback.
@@ -221,19 +222,19 @@ def _process_completed_shot(
         len(prioritized),
     )
 
-    feedback_logger.info("Shot %s", shot_id)
+    uid_logger.info("Shot %s", shot_id)
 
     if all_messages:
-        feedback_logger.info("All feedback (%s items):", len(all_messages))
+        uid_logger.info("All feedback (%s items):", len(all_messages))
         for item in all_messages:
-            feedback_logger.info("  - %s", item)
-        feedback_logger.info("TTS feedback (%s items):", len(tts_messages))
+            uid_logger.info("  - %s", item)
+        uid_logger.info("TTS feedback (%s items):", len(tts_messages))
         for item in tts_messages:
-            feedback_logger.info("  * %s", item)
+            uid_logger.info("  * %s", item)
     else:
-        feedback_logger.info("Feedback: none")
+        uid_logger.info("Feedback: none")
 
-    feedback_logger.info("--------------------------------------")
+    uid_logger.info("--------------------------------------")
 
     return result
 
@@ -265,50 +266,39 @@ async def process_video_track(
 
     session = PracticeSessionAnalyzer(config=config)
     normalizer = LiveFrameNormalizer(config=config)
+    session_executor = ThreadPoolExecutor(
+        max_workers=2, thread_name_prefix=f"session-{uid}"
+    )
 
-    logger.info("Starting live video processing pipeline.")
+    from jumpcoach_app.log_management.core import setup_feedback_logger_for_uid
 
-    try:
-        while True:
-            frame = await track.recv()
+    uid_logger = setup_feedback_logger_for_uid(uid)
 
-            image_bgr = frame.to_ndarray(format="bgr24")
-            source_timestamp_ms = _extract_frame_time_ms(frame)
+    def _process_frame_sync(f, src_ts):
+        img_bgr = f.to_ndarray(format="bgr24")
+        p_frame = normalizer.normalize_frame(
+            image_bgr=img_bgr,
+            source_timestamp_ms=src_ts,
+        )
+        if p_frame is None:
+            return None
+        return session.add_frame(p_frame)
 
-            pipeline_frame = normalizer.normalize_frame(
-                image_bgr=image_bgr,
-                source_timestamp_ms=source_timestamp_ms,
-            )
-
-            if pipeline_frame is None:
-                continue
-
-            completed_shot = session.add_frame(pipeline_frame)
-
-            if completed_shot is None:
-                continue
-
-            shot_id = completed_shot["shot_id"]
-            shot_frames = completed_shot["frames"]
-
-            logger.info(
-                "Shot completed from stream. shot_id=%s frames=%s",
-                shot_id,
-                len(shot_frames),
-            )
-
-            loop = asyncio.get_event_loop()
+    async def _handle_shot_async(shot_id, shot_frames, completed_shot):
+        """Process a completed shot in the background without blocking frame reception."""
+        try:
             result = await loop.run_in_executor(
-                None,
+                session_executor,
                 _process_completed_shot,
                 shot_frames,
                 baseline_artifact,
                 config,
                 shot_id,
                 completed_shot,
+                uid_logger,
             )
 
-            # Accumulate in session store (includes comparison data for scoring)
+            # Accumulate in session store
             active_sessions_store[uid]["shots"].append(
                 {
                     "shot_id": result["shot_id"],
@@ -318,7 +308,7 @@ async def process_video_track(
                 }
             )
 
-            # Send only prioritized TTS feedback via data channel
+            # Send feedback via data channel
             channel_message = {
                 "type": result["type"],
                 "shot_id": result["shot_id"],
@@ -341,6 +331,43 @@ async def process_video_track(
                     shot_id,
                     channel.readyState if channel else "no channel",
                 )
+        except Exception as e:
+            logger.exception("Error processing shot %s: %s", shot_id, e)
+
+    logger.info("Starting live video processing pipeline. uid=%s", uid)
+
+    pending_shot_tasks = []
+    loop = asyncio.get_event_loop()
+
+    try:
+        while True:
+            frame = await track.recv()
+            source_timestamp_ms = _extract_frame_time_ms(frame)
+
+            completed_shot = await loop.run_in_executor(
+                session_executor,
+                _process_frame_sync,
+                frame,
+                source_timestamp_ms,
+            )
+
+            if completed_shot is None:
+                continue
+
+            shot_id = completed_shot["shot_id"]
+            shot_frames = completed_shot["frames"]
+
+            logger.info(
+                "Shot completed from stream. shot_id=%s frames=%s",
+                shot_id,
+                len(shot_frames),
+            )
+
+            # Fire off shot processing without blocking frame reception
+            task = asyncio.ensure_future(
+                _handle_shot_async(shot_id, shot_frames, completed_shot)
+            )
+            pending_shot_tasks.append(task)
 
     except MediaStreamError:
         logger.info("Video track ended (stream closed).")
@@ -348,6 +375,10 @@ async def process_video_track(
         logger.exception("Error during video track processing: %s", e)
 
     finally:
+        # Wait for any in-flight shot processing to finish
+        if pending_shot_tasks:
+            await asyncio.gather(*pending_shot_tasks, return_exceptions=True)
+
         session_summary = session.finalize_session()
         total_detected = session_summary.get("total_shots_detected", 0)
 
@@ -364,10 +395,8 @@ async def process_video_track(
             total_detected,
         )
 
-        feedback_logger.info(
-            "Session complete. Total shots detected: %s", total_detected
-        )
-        feedback_logger.info("======================================")
+        uid_logger.info("Session complete. Total shots detected: %s", total_detected)
+        uid_logger.info("======================================")
 
         channel = feedback_channel.get("channel")
         if channel is not None and channel.readyState == "open":
@@ -383,3 +412,5 @@ async def process_video_track(
                 channel.send(summary_msg)
             except Exception:
                 pass
+
+        session_executor.shutdown(wait=False)

@@ -12,6 +12,32 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+
+def setup_feedback_logger_for_uid(uid: str) -> logging.Logger:
+    logger_name = f"feedback_logger_{uid}"
+    feedback_logger = logging.getLogger(logger_name)
+
+    feedback_logger.handlers.clear()
+
+    feedback_logger.setLevel(logging.INFO)
+    feedback_logger.propagate = False
+
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    feedback_log_file = Path(f"outputs/feedbacks/feedback_{uid}_{timestamp}.txt")
+    feedback_log_file.parent.mkdir(parents=True, exist_ok=True)
+
+    feedback_handler = logging.FileHandler(
+        feedback_log_file,
+        mode="w",
+        encoding="utf-8",
+    )
+    feedback_formatter = logging.Formatter("%(asctime)s - %(message)s")
+    feedback_handler.setFormatter(feedback_formatter)
+
+    feedback_logger.addHandler(feedback_handler)
+    return feedback_logger
+
+
 # init Database
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 BASE_LOG_DIR = PROJECT_ROOT / "outputs" / "ml_logs"

@@ -92,7 +92,7 @@ async def offer(params: Offer):
     @pc.on("iceconnectionstatechange")
     async def on_iceconnectionstatechange():
         state = pc.iceConnectionState
-        logger.info("ICE connection state: %s", state)
+        logger.debug("ICE connection state: %s", state)
 
         if state in ("failed", "closed"):
             await _cleanup_connection(pc)

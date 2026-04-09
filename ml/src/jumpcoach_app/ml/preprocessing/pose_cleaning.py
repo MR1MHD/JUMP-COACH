@@ -132,7 +132,7 @@ def clean_pose_sequence(
         else:
             dropped += 1
 
-    logger.info(
+    logger.debug(
         f"clean_pose_sequence: kept {len(kept)} / {len(frames_sorted)} frames "
         f"(dropped {dropped}); visibility_threshold={visibility_threshold}, "
         f"min_required_visible={min_required_visible}"

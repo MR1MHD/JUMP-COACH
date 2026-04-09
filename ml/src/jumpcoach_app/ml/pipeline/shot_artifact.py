@@ -105,6 +105,8 @@ def _copy_selected_landmarks(src_landmarks: dict) -> dict:
 
 
 def _find_nearest_timestamp_index(frames: List[Dict[str, Any]], target_ts: int) -> int:
+    if not frames:
+        return -1
     best_idx = 0
     best_diff = float("inf")
 
@@ -200,6 +202,8 @@ def build_shot_artifact(
             continue
 
         cleaned_idx = _find_nearest_timestamp_index(cleaned_pose_frames, raw_ts)
+        if cleaned_idx == -1:
+            continue
 
         pf = cleaned_pose_frames[cleaned_idx]
 
