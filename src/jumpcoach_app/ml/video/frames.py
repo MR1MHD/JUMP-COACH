@@ -18,10 +18,10 @@ LIBRARIES USED:
 
     # 3. Pass the input video file path to the frame extraction module.
     #    The module should:
-    #  ✅    - open the video
-    #  ✅   - sample frames at a fixed FPS
-    #  ✅    - optionally resize frames
-    #  ✅  - attach timestamps/frame indices
+    #     - open the video
+    #     - sample frames at a fixed FPS
+    #     - optionally resize frames
+    #     - attach timestamps/frame indices
     #
     #    Output: ordered list of video frames.
 """
@@ -61,12 +61,10 @@ def get_frames(video_path, config):
         result = subprocess.run(cmd, capture_output=True, text=True)
 
         if result.returncode != 0:
-            # keep same logger message shape as your original code
             logger.error(f"ffmpeg error: {result.stderr}")
             raise RuntimeError(f"ffmpeg failed: {result.stderr}")
 
     except Exception as e:
-        # keep same logger message shape as your original code
         logger.error(f"ffmpeg error{e}")
         raise
 
