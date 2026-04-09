@@ -12,7 +12,6 @@ import {
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { Text } from "@react-navigation/elements";
-import Checkbox from "expo-checkbox";
 import { auth } from "../../../config/firebaseConfig";
 import { createUserWithEmailAndPassword } from "@firebase/auth";
 import { styles } from "../styles/CreateAccount";
@@ -21,7 +20,7 @@ export function CreateAccount() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [isChecked, setChecked] = useState(false);
+  const [isChecked, setChecked] = useState(true);
   const [loading, setLoading] = useState(false);
   const navigation = useNavigation();
 
@@ -48,10 +47,7 @@ export function CreateAccount() {
       Alert.alert("Password Mismatch", "Passwords do not match.");
       return false;
     }
-    if (!isChecked) {
-      Alert.alert("Terms Required", "You must accept the Terms & Privacy Policy.");
-      return false;
-    }
+    
     return true;
   };
 
@@ -150,25 +146,6 @@ export function CreateAccount() {
             />
           </View>
 
-          {/* Terms Checkbox */}
-          <View style={styles.checkboxContainer}>
-            <Checkbox
-              style={styles.checkbox}
-              value={isChecked}
-              onValueChange={setChecked}
-              color={isChecked ? "#00a4d3" : undefined}
-            />
-            <View style={styles.termsWrapper}>
-              <Text style={styles.normalText}>I agree to the </Text>
-              <TouchableOpacity>
-                <Text style={styles.linkText}>Terms</Text>
-              </TouchableOpacity>
-              <Text style={styles.normalText}> & </Text>
-              <TouchableOpacity>
-                <Text style={styles.linkText}>Privacy Policy</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
 
           {/* Sign Up Button */}
           <TouchableOpacity

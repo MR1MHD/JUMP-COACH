@@ -86,11 +86,6 @@ export const styles = StyleSheet.create({
     marginRight: 10,
     borderRadius: 4,
   },
-  termsWrapper: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    flex: 1,
-  },
   normalText: {
     color: COLORS.textLight,
     fontSize: 14,
