@@ -12,12 +12,13 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+
 def setup_feedback_logger_for_uid(uid: str) -> logging.Logger:
     logger_name = f"feedback_logger_{uid}"
     feedback_logger = logging.getLogger(logger_name)
-    
+
     feedback_logger.handlers.clear()
-    
+
     feedback_logger.setLevel(logging.INFO)
     feedback_logger.propagate = False
 
@@ -35,6 +36,7 @@ def setup_feedback_logger_for_uid(uid: str) -> logging.Logger:
 
     feedback_logger.addHandler(feedback_handler)
     return feedback_logger
+
 
 # init Database
 PROJECT_ROOT = Path(__file__).resolve().parents[3]

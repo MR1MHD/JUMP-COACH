@@ -271,6 +271,7 @@ async def process_video_track(
     )
 
     from jumpcoach_app.log_management.core import setup_feedback_logger_for_uid
+
     uid_logger = setup_feedback_logger_for_uid(uid)
 
     def _process_frame_sync(f, src_ts):
@@ -394,9 +395,7 @@ async def process_video_track(
             total_detected,
         )
 
-        uid_logger.info(
-            "Session complete. Total shots detected: %s", total_detected
-        )
+        uid_logger.info("Session complete. Total shots detected: %s", total_detected)
         uid_logger.info("======================================")
 
         channel = feedback_channel.get("channel")
