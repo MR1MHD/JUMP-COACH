@@ -31,7 +31,6 @@ import numpy as np
 logger = logging.getLogger(__name__)
 
 
-# These are the landmarks your baseline JSON schema cares about (v1).
 DEFAULT_REQUIRED_LANDMARKS = [
     "left_shoulder",
     "right_shoulder",
